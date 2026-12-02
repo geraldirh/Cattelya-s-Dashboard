@@ -453,9 +453,18 @@
                         history: chatHistory
                     })
                 });
-                const data = await res.json();
+                const rawText = await res.text();
+                let data = {};
+                if (rawText) {
+                    try {
+                        data = JSON.parse(rawText);
+                    } catch (e) {
+                        throw new Error(`Respon server tidak valid (${res.status}): ${rawText.slice(0, 120)}`);
+                    }
+                }
                 removeTypingIndicator();
-                if (!res.ok) throw new Error(data.detail || 'Error server');
+                if (!res.ok) throw new Error(data.detail || `Error server (${res.status})`);
+                if (!rawText) throw new Error(`Server mengembalikan respon kosong (${res.status})`);
                 
                 const responseText = data.response;
                 const el = document.createElement('div');
