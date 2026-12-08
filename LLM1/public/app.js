@@ -523,19 +523,16 @@
                 meja1: {
                     suhu: parseFloat(document.getElementById('simM1Suhu').value),
                     kelembapan: parseFloat(document.getElementById('simM1Humid').value),
-                    ec: parseFloat(document.getElementById('simM1EC').value),
                     ph: parseFloat(document.getElementById('simM1pH').value)
                 },
                 meja2: {
                     suhu: parseFloat(document.getElementById('simM2Suhu').value),
                     kelembapan: parseFloat(document.getElementById('simM2Humid').value),
-                    ec: parseFloat(document.getElementById('simM2EC').value),
                     ph: parseFloat(document.getElementById('simM2pH').value)
                 },
                 meja3: {
                     suhu: parseFloat(document.getElementById('simM3Suhu').value),
                     kelembapan: parseFloat(document.getElementById('simM3Humid').value),
-                    ec: parseFloat(document.getElementById('simM3EC').value),
                     ph: parseFloat(document.getElementById('simM3pH').value)
                 }
             };
@@ -572,17 +569,14 @@
 
                 setMetricText('vM1Suhu', vals.meja1.suhu, '°C');
                 setMetricText('vM1Humid', vals.meja1.kelembapan, '%');
-                updateGauge('cM1EC', 'vM1EC', vals.meja1.ec, 0, 3, '', 3);
                 updateGauge('cM1pH', 'vM1pH', vals.meja1.ph, 0, 14, '');
 
                 setMetricText('vM2Suhu', vals.meja2.suhu, '°C');
                 setMetricText('vM2Humid', vals.meja2.kelembapan, '%');
-                updateGauge('cM2EC', 'vM2EC', vals.meja2.ec, 0, 3, '', 3);
                 updateGauge('cM2pH', 'vM2pH', vals.meja2.ph, 0, 14, '');
 
                 setMetricText('vM3Suhu', vals.meja3.suhu, '°C');
                 setMetricText('vM3Humid', vals.meja3.kelembapan, '%');
-                updateGauge('cM3EC', 'vM3EC', vals.meja3.ec, 0, 3, '', 3);
                 updateGauge('cM3pH', 'vM3pH', vals.meja3.ph, 0, 14, '');
 
                 // AI summary
@@ -777,7 +771,7 @@
                     if (l.meja2 && l.meja2[param] !== undefined) parseAndPush(l.meja2[param]);
                     if (l.meja3 && l.meja3[param] !== undefined) parseAndPush(l.meja3[param]);
                     if (vals.length === 0) return 0;
-                    const dec = param === 'ec' ? 3 : 2;
+                    const dec = 2;
                     return Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(dec));
                 };
 
@@ -790,7 +784,6 @@
                 const soilSuhu = cleanSensorData(chartLogs.map(l => getAvg(l, 'suhu')), 1.5);
                 const soilHumid = cleanSensorData(chartLogs.map(l => getAvg(l, 'kelembapan')), 3.0);
                 const soilPh = cleanSensorData(chartLogs.map(l => getAvg(l, 'ph')), 0.3);
-                const soilEc = cleanSensorData(chartLogs.map(l => getAvg(l, 'ec')), 0.25, 3);
 
                 // --- MASTER CHART RENDERING LOGIC ---
                 const renderMasterChart = () => {
@@ -1252,22 +1245,19 @@
 
             updateGauge('cTDS', 'vTDS', 210, 0, 600, '');
 
-            // Default Meja 1 (Suhu & Moisture text, EC & pH gauge)
+            // Default Meja 1 (Suhu & Moisture text, pH gauge)
             setMetricText('vM1Suhu', 23.5, '°C');
             setMetricText('vM1Humid', 71, '%');
-            updateGauge('cM1EC', 'vM1EC', 1.200, 0, 3, '', 3);
             updateGauge('cM1pH', 'vM1pH', 6.5, 0, 14, '');
 
             // Default Meja 2
             setMetricText('vM2Suhu', 23.8, '°C');
             setMetricText('vM2Humid', 68, '%');
-            updateGauge('cM2EC', 'vM2EC', 1.100, 0, 3, '', 3);
             updateGauge('cM2pH', 'vM2pH', 6.2, 0, 14, '');
 
             // Default Meja 3
             setMetricText('vM3Suhu', 24.1, '°C');
             setMetricText('vM3Humid', 75, '%');
-            updateGauge('cM3EC', 'vM3EC', 1.400, 0, 3, '', 3);
             updateGauge('cM3pH', 'vM3pH', 6.7, 0, 14, '');
 
             // Polling telemetry real-time
@@ -1357,7 +1347,6 @@
                     if (data.meja1) {
                         setMetricText('vM1Suhu', data.meja1.suhu, '°C');
                         setMetricText('vM1Humid', data.meja1.kelembapan, '%');
-                        updateGauge('cM1EC', 'vM1EC', data.meja1.ec, 0, 3, '', 3);
                         updateGauge('cM1pH', 'vM1pH', data.meja1.ph, 0, 14, '');
                     }
 
@@ -1365,7 +1354,6 @@
                     if (data.meja2) {
                         setMetricText('vM2Suhu', data.meja2.suhu, '°C');
                         setMetricText('vM2Humid', data.meja2.kelembapan, '%');
-                        updateGauge('cM2EC', 'vM2EC', data.meja2.ec, 0, 3, '', 3);
                         updateGauge('cM2pH', 'vM2pH', data.meja2.ph, 0, 14, '');
                     }
 
@@ -1373,7 +1361,6 @@
                     if (data.meja3) {
                         setMetricText('vM3Suhu', data.meja3.suhu, '°C');
                         setMetricText('vM3Humid', data.meja3.kelembapan, '%');
-                        updateGauge('cM3EC', 'vM3EC', data.meja3.ec, 0, 3, '', 3);
                         updateGauge('cM3pH', 'vM3pH', data.meja3.ph, 0, 14, '');
                     }
 

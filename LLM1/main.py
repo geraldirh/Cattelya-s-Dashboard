@@ -148,9 +148,9 @@ latest_telemetry = {
     "tds": 210,
     "solar": 150,
     "rssi": 0,
-    "meja1": {"suhu": 23.5, "kelembapan": 71, "ec": 1.2, "ph": 6.5},
-    "meja2": {"suhu": 23.8, "kelembapan": 68, "ec": 1.1, "ph": 6.2},
-    "meja3": {"suhu": 24.1, "kelembapan": 75, "ec": 1.4, "ph": 6.7},
+    "meja1": {"suhu": 23.5, "kelembapan": 71, "ph": 6.5},
+    "meja2": {"suhu": 23.8, "kelembapan": 68, "ph": 6.2},
+    "meja3": {"suhu": 24.1, "kelembapan": 75, "ph": 6.7},
 }
 
 latest_setpoints = {
@@ -195,15 +195,12 @@ def record_telemetry_snapshot():
         "tds": latest_telemetry.get("tds"),
         "m1_suhu": latest_telemetry.get("meja1", {}).get("suhu"),
         "m1_humid": latest_telemetry.get("meja1", {}).get("kelembapan"),
-        "m1_ec": latest_telemetry.get("meja1", {}).get("ec"),
         "m1_ph": latest_telemetry.get("meja1", {}).get("ph"),
         "m2_suhu": latest_telemetry.get("meja2", {}).get("suhu"),
         "m2_humid": latest_telemetry.get("meja2", {}).get("kelembapan"),
-        "m2_ec": latest_telemetry.get("meja2", {}).get("ec"),
         "m2_ph": latest_telemetry.get("meja2", {}).get("ph"),
         "m3_suhu": latest_telemetry.get("meja3", {}).get("suhu"),
         "m3_humid": latest_telemetry.get("meja3", {}).get("kelembapan"),
-        "m3_ec": latest_telemetry.get("meja3", {}).get("ec"),
         "m3_ph": latest_telemetry.get("meja3", {}).get("ph")
     })
 
@@ -215,15 +212,12 @@ SENSOR_VALID_RANGES = {
     "tds":             {"min": 0.0,  "max": 3000.0, "max_step": 200.0, "allow_zero": True},
     "m1_suhu":         {"min": 10.0, "max": 50.0, "max_step": 6.0, "allow_zero": False},
     "m1_humid":        {"min": 1.0,  "max": 100.0, "max_step": 25.0, "allow_zero": False},
-    "m1_ec":           {"min": 0.01, "max": 3.0, "max_step": 0.3, "allow_zero": False},
     "m1_ph":           {"min": 3.0,  "max": 9.5,   "max_step": 2.0, "allow_zero": False},
     "m2_suhu":         {"min": 10.0, "max": 50.0, "max_step": 6.0, "allow_zero": False},
     "m2_humid":        {"min": 1.0,  "max": 100.0, "max_step": 25.0, "allow_zero": False},
-    "m2_ec":           {"min": 0.01, "max": 3.0, "max_step": 0.3, "allow_zero": False},
     "m2_ph":           {"min": 3.0,  "max": 9.5,   "max_step": 2.0, "allow_zero": False},
     "m3_suhu":         {"min": 10.0, "max": 50.0, "max_step": 6.0, "allow_zero": False},
     "m3_humid":        {"min": 1.0,  "max": 100.0, "max_step": 25.0, "allow_zero": False},
-    "m3_ec":           {"min": 0.01, "max": 3.0, "max_step": 0.3, "allow_zero": False},
     "m3_ph":           {"min": 3.0,  "max": 9.5,   "max_step": 2.0, "allow_zero": False}
 }
 
@@ -258,9 +252,9 @@ def process_minute_telemetry():
     
     keys = [
         "air_temperature", "air_humidity", "lux", "tds",
-        "m1_suhu", "m1_humid", "m1_ec", "m1_ph",
-        "m2_suhu", "m2_humid", "m2_ec", "m2_ph",
-        "m3_suhu", "m3_humid", "m3_ec", "m3_ph"
+        "m1_suhu", "m1_humid", "m1_ph",
+        "m2_suhu", "m2_humid", "m2_ph",
+        "m3_suhu", "m3_humid", "m3_ph"
     ]
 
     # Ambil sumber data: jika buffer ada gunakan buffer, jika kosong ambil snapshot saat ini
@@ -271,15 +265,12 @@ def process_minute_telemetry():
         "tds": latest_telemetry.get("tds"),
         "m1_suhu": latest_telemetry.get("meja1", {}).get("suhu"),
         "m1_humid": latest_telemetry.get("meja1", {}).get("kelembapan"),
-        "m1_ec": latest_telemetry.get("meja1", {}).get("ec"),
         "m1_ph": latest_telemetry.get("meja1", {}).get("ph"),
         "m2_suhu": latest_telemetry.get("meja2", {}).get("suhu"),
         "m2_humid": latest_telemetry.get("meja2", {}).get("kelembapan"),
-        "m2_ec": latest_telemetry.get("meja2", {}).get("ec"),
         "m2_ph": latest_telemetry.get("meja2", {}).get("ph"),
         "m3_suhu": latest_telemetry.get("meja3", {}).get("suhu"),
         "m3_humid": latest_telemetry.get("meja3", {}).get("kelembapan"),
-        "m3_ec": latest_telemetry.get("meja3", {}).get("ec"),
         "m3_ph": latest_telemetry.get("meja3", {}).get("ph")
     }]
 
@@ -319,7 +310,7 @@ def process_minute_telemetry():
         if candidate_avg is not None:
             if k in ["lux", "tds"]:
                 final_val = round(candidate_avg, 0)
-            elif k in ["m1_ec", "m2_ec", "m3_ec"]:
+            elif k in ["m3_ec"]:
                 final_val = round(candidate_avg, 3)
             else:
                 final_val = round(candidate_avg, 1)
@@ -438,7 +429,7 @@ def on_mqtt_message(client, userdata, msg):
                 if is_valid_sensor_value("m1_humid", v): latest_telemetry["meja1"]["kelembapan"] = v
             if "m1_EC" in payload:
                 v = round(float(payload["m1_EC"]) * 0.001, 3)
-                if is_valid_sensor_value("m1_ec", v): latest_telemetry["meja1"]["ec"] = v
+                if is_valid_sensor_value(v): latest_telemetry["meja1"]["ec"] = v
             if "m1_pH" in payload:
                 v = round(float(payload["m1_pH"]) / 10.0, 1)
                 if is_valid_sensor_value("m1_ph", v): latest_telemetry["meja1"]["ph"] = v
@@ -452,7 +443,7 @@ def on_mqtt_message(client, userdata, msg):
                 if is_valid_sensor_value("m2_humid", v): latest_telemetry["meja2"]["kelembapan"] = v
             if "m2_EC" in payload:
                 v = round(float(payload["m2_EC"]) * 0.001, 3)
-                if is_valid_sensor_value("m2_ec", v): latest_telemetry["meja2"]["ec"] = v
+                if is_valid_sensor_value(v): latest_telemetry["meja2"]["ec"] = v
             if "m2_pH" in payload:
                 v = round(float(payload["m2_pH"]) / 10.0, 1)
                 if is_valid_sensor_value("m2_ph", v): latest_telemetry["meja2"]["ph"] = v
@@ -466,7 +457,7 @@ def on_mqtt_message(client, userdata, msg):
                 if is_valid_sensor_value("m3_humid", v): latest_telemetry["meja3"]["kelembapan"] = v
             if "m3_EC" in payload:
                 v = round(float(payload["m3_EC"]) * 0.001, 3)
-                if is_valid_sensor_value("m3_ec", v): latest_telemetry["meja3"]["ec"] = v
+                if is_valid_sensor_value(v): latest_telemetry["meja3"]["ec"] = v
             if "m3_pH" in payload:
                 v = round(float(payload["m3_pH"]) / 10.0, 1)
                 if is_valid_sensor_value("m3_ph", v): latest_telemetry["meja3"]["ph"] = v
@@ -771,7 +762,7 @@ class SetpointDurasi(BaseModel):
 class SoilSensor(BaseModel):
     suhu: float
     kelembapan: float
-    ec: float
+    ec: Optional[float] = None
     ph: float
 
 class ActuatorActions(BaseModel):
@@ -810,9 +801,9 @@ sensor_logs = [
         "air_humidity": 75.0,
         "lux": 1800.0,
         "tds": 220.0,
-        "meja1": {"suhu": 23.2, "kelembapan": 68.0, "ec": 1.2, "ph": 6.5},
-        "meja2": {"suhu": 23.5, "kelembapan": 69.0, "ec": 1.1, "ph": 6.2},
-        "meja3": {"suhu": 23.1, "kelembapan": 67.0, "ec": 1.3, "ph": 6.7},
+        "meja1": {"suhu": 23.2, "kelembapan": 68.0, "ph": 6.5},
+        "meja2": {"suhu": 23.5, "kelembapan": 69.0, "ph": 6.2},
+        "meja3": {"suhu": 23.1, "kelembapan": 67.0, "ph": 6.7},
         "actions": {"exhaust_fan": 0, "penyiraman_air": 0, "penyiraman_pupuk": 0, "mist_ruangan": 0},
         "rekomendasi": "Kondisi greenhouse sangat optimal untuk pertumbuhan anggrek. Suhu udara sejuk dan kelembapan udara terjaga dengan baik."
     },
@@ -822,9 +813,9 @@ sensor_logs = [
         "air_humidity": 68.0,
         "lux": 3600.0,
         "tds": 220.0,
-        "meja1": {"suhu": 24.8, "kelembapan": 65.0, "ec": 1.2, "ph": 6.5},
-        "meja2": {"suhu": 25.1, "kelembapan": 64.0, "ec": 1.1, "ph": 6.2},
-        "meja3": {"suhu": 24.5, "kelembapan": 66.0, "ec": 1.3, "ph": 6.7},
+        "meja1": {"suhu": 24.8, "kelembapan": 65.0, "ph": 6.5},
+        "meja2": {"suhu": 25.1, "kelembapan": 64.0, "ph": 6.2},
+        "meja3": {"suhu": 24.5, "kelembapan": 66.0, "ph": 6.7},
         "actions": {"exhaust_fan": 1, "penyiraman_air": 0, "penyiraman_pupuk": 0, "mist_ruangan": 1},
         "rekomendasi": "Suhu udara melampaui batas optimal (28.5°C) dan intensitas cahaya matahari tinggi (3600 Lux). Kipas exhaust diaktifkan untuk sirkulasi udara."
     },
@@ -834,9 +825,9 @@ sensor_logs = [
         "air_humidity": 72.0,
         "lux": 2500.0,
         "tds": 210.0,
-        "meja1": {"suhu": 24.0, "kelembapan": 55.0, "ec": 1.2, "ph": 6.5},
-        "meja2": {"suhu": 24.2, "kelembapan": 53.0, "ec": 1.1, "ph": 6.2},
-        "meja3": {"suhu": 23.8, "kelembapan": 56.0, "ec": 1.3, "ph": 6.7},
+        "meja1": {"suhu": 24.0, "kelembapan": 55.0, "ph": 6.5},
+        "meja2": {"suhu": 24.2, "kelembapan": 53.0, "ph": 6.2},
+        "meja3": {"suhu": 23.8, "kelembapan": 56.0, "ph": 6.7},
         "actions": {"exhaust_fan": 0, "penyiraman_air": 1, "penyiraman_pupuk": 0, "mist_ruangan": 0},
         "rekomendasi": "Kelembapan tanah rata-rata berada di bawah batas optimal. Pompa siram meja diaktifkan untuk menyiram media tanam anggrek agar kelembapan kembali ke rentang optimal 60-80%."
     },
@@ -846,9 +837,9 @@ sensor_logs = [
         "air_humidity": 74.0,
         "lux": 4500.0,
         "tds": 210.0,
-        "meja1": {"suhu": 23.5, "kelembapan": 71.0, "ec": 1.2, "ph": 6.5},
-        "meja2": {"suhu": 23.8, "kelembapan": 68.0, "ec": 1.1, "ph": 6.2},
-        "meja3": {"suhu": 24.1, "kelembapan": 75.0, "ec": 1.4, "ph": 6.7},
+        "meja1": {"suhu": 23.5, "kelembapan": 71.0, "ph": 6.5},
+        "meja2": {"suhu": 23.8, "kelembapan": 68.0, "ph": 6.2},
+        "meja3": {"suhu": 24.1, "kelembapan": 75.0, "ph": 6.7},
         "actions": {"exhaust_fan": 0, "penyiraman_air": 0, "penyiraman_pupuk": 0, "mist_ruangan": 0},
         "rekomendasi": "Seluruh parameter klimatologi, tanah, dan air saat ini berada dalam kondisi ideal."
     }
@@ -874,23 +865,23 @@ async def analyze_greenhouse_metrics(metrics: GreenhouseMetrics):
             f"- Kelembapan Udara: {metrics.air_humidity}%\n"
             f"- Intensitas Cahaya (Lux): {metrics.lux} Lux\n"
             f"- TDS Air Penyiraman: {metrics.tds} ppm\n"
-            f"- Meja 1 (Tanah): Suhu {metrics.meja1.suhu}°C, Moisture {metrics.meja1.kelembapan}%, EC {metrics.meja1.ec}, pH {metrics.meja1.ph}\n"
-            f"- Meja 2 (Tanah): Suhu {metrics.meja2.suhu}°C, Moisture {metrics.meja2.kelembapan}%, EC {metrics.meja2.ec}, pH {metrics.meja2.ph}\n"
-            f"- Meja 3 (Tanah): Suhu {metrics.meja3.suhu}°C, Moisture {metrics.meja3.kelembapan}%, EC {metrics.meja3.ec}, pH {metrics.meja3.ph}\n\n"
+            f"- Meja 1 (Tanah): Suhu {metrics.meja1.suhu}°C, Moisture {metrics.meja1.kelembapan}%, pH {metrics.meja1.ph}\n"
+            f"- Meja 2 (Tanah): Suhu {metrics.meja2.suhu}°C, Moisture {metrics.meja2.kelembapan}%, pH {metrics.meja2.ph}\n"
+            f"- Meja 3 (Tanah): Suhu {metrics.meja3.suhu}°C, Moisture {metrics.meja3.kelembapan}%, pH {metrics.meja3.ph}\n\n"
             f"Aturan Kondisi Optimal Anggrek:\n"
             f"1. Iklim Udara: Suhu udara optimal ~25°C. Jika suhu > 27°C, nyalakan Kipas Exhaust (1).\n"
             f"2. Kelembapan Tanah (Moisture): Optimal 60% - 80%.\n"
-            f"3. EC Tanah (Nutrisi): Optimal 1.0 - 1.5 mS/cm. pH Tanah: Optimal 5.5 - 6.5.\n"
+            f"3. pH Tanah: Optimal 5.5 - 6.5.\n"
             f"4. Kualitas Air (TDS): Optimal 150-300 ppm. Jika >400 ppm (terlalu pekat); jika <100 ppm (kurang nutrisi).\n"
             f"5. Cahaya (Lux): Optimal 2000-5000 Lux.\n"
             f"6. Sistem Otomasi Aktuator:\n"
             f"   - exhaust_fan (Kipas Sirkulasi Udara): 1 jika suhu > 27°C, selain itu 0.\n"
             f"   - penyiraman_air (Pompa Siram Air): 1 jika Moisture tanah < 60%, selain itu 0.\n"
-            f"   - penyiraman_pupuk (Pompa Nutrisi): 1 jika TDS Air < 100 ppm ATAU EC Meja rata-rata < 1.0, selain itu 0.\n"
+            f"   - penyiraman_pupuk (Pompa Nutrisi): 1 jika TDS Air < 100 ppm, selain itu 0.\n"
             f"   - mist_ruangan (Pelembap Ruangan): 1 jika Kelembapan Udara < 70% ATAU Suhu Udara > 29°C, selain itu 0.\n\n"
             f"Tugas Anda:\n"
             f"1. Analisis kondisi suhu & kelembapan udara secara singkat.\n"
-            f"2. Analisis kondisi tanah (suhu, moisture, EC, pH) pada ketiga meja secara singkat.\n"
+            f"2. Analisis kondisi tanah (suhu, moisture, pH) pada ketiga meja secara singkat.\n"
             f"3. Analisis nilai TDS dan ketersediaan air (Water Level).\n"
             f"4. Analisis intensitas cahaya (Lux) secara singkat.\n"
             f"5. Berikan rekomendasi perawatan tanaman anggrek yang sesuai secara terpadu.\n"
@@ -939,15 +930,12 @@ async def analyze_greenhouse_metrics(metrics: GreenhouseMetrics):
         latest_telemetry["lux"] = metrics.lux
         latest_telemetry["meja1"]["suhu"] = metrics.meja1.suhu
         latest_telemetry["meja1"]["kelembapan"] = metrics.meja1.kelembapan
-        latest_telemetry["meja1"]["ec"] = metrics.meja1.ec
         latest_telemetry["meja1"]["ph"] = metrics.meja1.ph
         latest_telemetry["meja2"]["suhu"] = metrics.meja2.suhu
         latest_telemetry["meja2"]["kelembapan"] = metrics.meja2.kelembapan
-        latest_telemetry["meja2"]["ec"] = metrics.meja2.ec
         latest_telemetry["meja2"]["ph"] = metrics.meja2.ph
         latest_telemetry["meja3"]["suhu"] = metrics.meja3.suhu
         latest_telemetry["meja3"]["kelembapan"] = metrics.meja3.kelembapan
-        latest_telemetry["meja3"]["ec"] = metrics.meja3.ec
         latest_telemetry["meja3"]["ph"] = metrics.meja3.ph
 
         # Catat ke dalam Data Logger (Hanya untuk UI/Sensor_logs internal, bukan Supabase)
@@ -957,9 +945,9 @@ async def analyze_greenhouse_metrics(metrics: GreenhouseMetrics):
             "air_humidity": metrics.air_humidity,
             "lux": metrics.lux,
             "tds": metrics.tds,
-            "meja1": {"suhu": metrics.meja1.suhu, "kelembapan": metrics.meja1.kelembapan, "ec": metrics.meja1.ec, "ph": metrics.meja1.ph},
-            "meja2": {"suhu": metrics.meja2.suhu, "kelembapan": metrics.meja2.kelembapan, "ec": metrics.meja2.ec, "ph": metrics.meja2.ph},
-            "meja3": {"suhu": metrics.meja3.suhu, "kelembapan": metrics.meja3.kelembapan, "ec": metrics.meja3.ec, "ph": metrics.meja3.ph},
+            "meja1": {"suhu": metrics.meja1.suhu, "kelembapan": metrics.meja1.kelembapan, "ph": metrics.meja1.ph},
+            "meja2": {"suhu": metrics.meja2.suhu, "kelembapan": metrics.meja2.kelembapan, "ph": metrics.meja2.ph},
+            "meja3": {"suhu": metrics.meja3.suhu, "kelembapan": metrics.meja3.kelembapan, "ph": metrics.meja3.ph},
             "actions": final_actions,
             "rekomendasi": result_json.get("rekomendasi", "Hasil analisis klimatologi greenhouse.")
         }
@@ -1040,9 +1028,9 @@ async def get_logs(period: str = "1h"):
                     "air_humidity": row.get("air_humidity"),
                     "lux": row.get("lux"),
                     "tds": row.get("tds"),
-                    "meja1": {"suhu": row.get("m1_suhu"), "kelembapan": row.get("m1_humid"), "ec": row.get("m1_ec"), "ph": row.get("m1_ph")},
-                    "meja2": {"suhu": row.get("m2_suhu"), "kelembapan": row.get("m2_humid"), "ec": row.get("m2_ec"), "ph": row.get("m2_ph")},
-                    "meja3": {"suhu": row.get("m3_suhu"), "kelembapan": row.get("m3_humid"), "ec": row.get("m3_ec"), "ph": row.get("m3_ph")},
+                    "meja1": {"suhu": row.get("m1_suhu"), "kelembapan": row.get("m1_humid"), "ph": row.get("m1_ph")},
+                    "meja2": {"suhu": row.get("m2_suhu"), "kelembapan": row.get("m2_humid"), "ph": row.get("m2_ph")},
+                    "meja3": {"suhu": row.get("m3_suhu"), "kelembapan": row.get("m3_humid"), "ph": row.get("m3_ph")},
                     "actions": {
                         "exhaust_fan": act_row.get("exhaust_fan", 0),
                         "penyiraman_air": act_row.get("penyiraman_air", 0),
