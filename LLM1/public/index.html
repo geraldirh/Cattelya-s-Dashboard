@@ -288,109 +288,8 @@
                         </div>
                     </div>
 
-                    <!-- Meja 1 -->
-                    <div class="metric-card col-33">
-                        <div class="metric-card-head">
-                            <span class="metric-card-icon"><i data-lucide="plant"></i></span>
-                            <span class="metric-card-title">Meja 1</span>
-                        </div>
-                        <!-- Suhu & Moisture (Stat Boxes Tanpa Gauge) -->
-                        <div class="soil-stat-row">
-                            <div class="soil-stat-box">
-                                <div class="soil-stat-lbl"><i data-lucide="thermometer"></i> Suhu</div>
-                                <div class="soil-stat-val" id="vM1Suhu">23.5&deg;C</div>
-                            </div>
-                            <div class="soil-stat-box">
-                                <div class="soil-stat-lbl"><i data-lucide="droplet"></i> Moisture</div>
-                                <div class="soil-stat-val" id="vM1Humid">71%</div>
-                            </div>
-                        </div>
-                        <!-- pH (Dengan Gauge) -->
-                        <div class="gauges-centered-row">
-                            <!-- pH -->
-                            <div class="gauge-item">
-                                <div class="gauge-wrap">
-                                    <svg class="gauge-svg" viewBox="0 0 80 80">
-                                        <circle cx="40" cy="40" r="32" stroke="#f1f5f9" stroke-width="6" fill="none" />
-                                        <circle id="cM1pH" cx="40" cy="40" r="32" stroke="#6366f1" stroke-width="6"
-                                            fill="none" stroke-linecap="round" stroke-dasharray="0 201.1"
-                                            style="transition:stroke-dasharray .6s ease" />
-                                    </svg>
-                                    <div class="gauge-val" id="vM1pH">6.5</div>
-                                </div>
-                                <span class="gauge-lbl">pH</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Meja 2 -->
-                    <div class="metric-card col-33">
-                        <div class="metric-card-head">
-                            <span class="metric-card-icon"><i data-lucide="plant"></i></span>
-                            <span class="metric-card-title">Meja 2</span>
-                        </div>
-                        <!-- Suhu & Moisture (Stat Boxes Tanpa Gauge) -->
-                        <div class="soil-stat-row">
-                            <div class="soil-stat-box">
-                                <div class="soil-stat-lbl"><i data-lucide="thermometer"></i> Suhu</div>
-                                <div class="soil-stat-val" id="vM2Suhu">23.8&deg;C</div>
-                            </div>
-                            <div class="soil-stat-box">
-                                <div class="soil-stat-lbl"><i data-lucide="droplet"></i> Moisture</div>
-                                <div class="soil-stat-val" id="vM2Humid">68%</div>
-                            </div>
-                        </div>
-                        <!-- pH (Dengan Gauge) -->
-                        <div class="gauges-centered-row">
-                            <!-- pH -->
-                            <div class="gauge-item">
-                                <div class="gauge-wrap">
-                                    <svg class="gauge-svg" viewBox="0 0 80 80">
-                                        <circle cx="40" cy="40" r="32" stroke="#f1f5f9" stroke-width="6" fill="none" />
-                                        <circle id="cM2pH" cx="40" cy="40" r="32" stroke="#6366f1" stroke-width="6"
-                                            fill="none" stroke-linecap="round" stroke-dasharray="0 201.1"
-                                            style="transition:stroke-dasharray .6s ease" />
-                                    </svg>
-                                    <div class="gauge-val" id="vM2pH">6.2</div>
-                                </div>
-                                <span class="gauge-lbl">pH</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Meja 3 -->
-                    <div class="metric-card col-33">
-                        <div class="metric-card-head">
-                            <span class="metric-card-icon"><i data-lucide="plant"></i></span>
-                            <span class="metric-card-title">Meja 3</span>
-                        </div>
-                        <!-- Suhu & Moisture (Stat Boxes Tanpa Gauge) -->
-                        <div class="soil-stat-row">
-                            <div class="soil-stat-box">
-                                <div class="soil-stat-lbl"><i data-lucide="thermometer"></i> Suhu</div>
-                                <div class="soil-stat-val" id="vM3Suhu">24.1&deg;C</div>
-                            </div>
-                            <div class="soil-stat-box">
-                                <div class="soil-stat-lbl"><i data-lucide="droplet"></i> Moisture</div>
-                                <div class="soil-stat-val" id="vM3Humid">75%</div>
-                            </div>
-                        </div>
-                        <!-- pH (Dengan Gauge) -->
-                        <div class="gauges-centered-row">
-                            <!-- pH -->
-                            <div class="gauge-item">
-                                <div class="gauge-wrap">
-                                    <svg class="gauge-svg" viewBox="0 0 80 80">
-                                        <circle cx="40" cy="40" r="32" stroke="#f1f5f9" stroke-width="6" fill="none" />
-                                        <circle id="cM3pH" cx="40" cy="40" r="32" stroke="#6366f1" stroke-width="6"
-                                            fill="none" stroke-linecap="round" stroke-dasharray="0 201.1"
-                                            style="transition:stroke-dasharray .6s ease" />
-                                    </svg>
-                                    <div class="gauge-val" id="vM3pH">6.7</div>
-                                </div>
-                                <span class="gauge-lbl">pH</span>
-                            </div>
-                        </div>
+                    <div class="col-100">
+                        <section class="soil-cards-grid" id="soilCardsGrid"></section>
                     </div>
 
                 </div>
@@ -980,6 +879,40 @@
 
     <!-- â•â•â•â•â•â•â•â•â•â•â• JAVASCRIPT â•â•â•â•â•â•â•â•â•â•â• -->
     <script src="/static/app.js"></script>
+
+    <!-- MODAL DETAIL SENSOR PERMEJA -->
+    <div class="soil-modal-overlay" id="soilDetailModal" role="dialog" aria-modal="true" aria-labelledby="soilModalTitle">
+        <div class="soil-modal-card">
+            <header class="soil-modal-header">
+                <h2 class="soil-modal-title" id="soilModalTitle">Meja 1 - Detail Sensor</h2>
+                <div class="soil-modal-actions">
+                    <div class="soil-segmented-tabs" role="tablist" aria-label="Pilih Meja">
+                        <button type="button" class="soil-tab-btn" data-soil-tab="1" role="tab">Meja 1</button>
+                        <button type="button" class="soil-tab-btn" data-soil-tab="2" role="tab">Meja 2</button>
+                        <button type="button" class="soil-tab-btn" data-soil-tab="3" role="tab">Meja 3</button>
+                    </div>
+                    <button type="button" class="soil-modal-close" id="soilModalCloseBtn" aria-label="Tutup modal detail">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                </div>
+            </header>
+            <div class="soil-modal-body">
+                <div class="soil-mini-grid" id="soilModalMiniGrid"></div>
+                <div class="soil-table-wrap">
+                    <table class="soil-summary-table">
+                        <thead>
+                            <tr><th>Sensor</th><th>Moisture (%)</th><th>Suhu (&deg;C)</th><th>pH</th></tr>
+                        </thead>
+                        <tbody id="soilModalTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <footer class="soil-modal-footer">
+                <span id="soilModalUpdatedAt">Update terakhir: --:--:--</span>
+                <span id="soilModalActiveCount">0/4 sensor aktif</span>
+            </footer>
+        </div>
+    </div>
 </body>
 
 </html>

@@ -27,6 +27,9 @@ else:
 # Konfigurasi MQTT Topics dari Environment Variables
 TOPIC_TELEMETRY = os.getenv("TOPIC_TELEMETRY", "esp32/dht11/telemetry")
 TOPIC_SOIL = os.getenv("TOPIC_SOIL", "inianggrek/soil")
+TOPIC_MEJA1 = os.getenv("TOPIC_MEJA1", "inianggrek/meja1")
+TOPIC_MEJA2 = os.getenv("TOPIC_MEJA2", "inianggrek/meja2")
+TOPIC_MEJA3 = os.getenv("TOPIC_MEJA3", "inianggrek/meja3")
 TOPIC_TDS = os.getenv("TOPIC_TDS", "inianggrek/tds")
 TOPIC_PYRA = os.getenv("TOPIC_PYRA", "inianggrek/pyra")
 TOPIC_THPR = os.getenv("TOPIC_THPR", "inianggrek/thpr")
@@ -148,9 +151,9 @@ latest_telemetry = {
     "tds": 210,
     "solar": 150,
     "rssi": 0,
-    "meja1": {"suhu": 23.5, "kelembapan": 71, "ph": 6.5},
-    "meja2": {"suhu": 23.8, "kelembapan": 68, "ph": 6.2},
-    "meja3": {"suhu": 24.1, "kelembapan": 75, "ph": 6.7},
+    "meja1": {"suhu": 23.5, "kelembapan": 71, "ph": 6.5, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": 23.5, "moisture": 71.0, "ph": 6.5, "timestamp": 0, "online": False} for i in range(1, 5)]},
+    "meja2": {"suhu": 23.8, "kelembapan": 68, "ph": 6.2, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": 23.8, "moisture": 68.0, "ph": 6.2, "timestamp": 0, "online": False} for i in range(1, 5)]},
+    "meja3": {"suhu": 24.1, "kelembapan": 75, "ph": 6.7, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": 24.1, "moisture": 75.0, "ph": 6.7, "timestamp": 0, "online": False} for i in range(1, 5)]},
 }
 
 latest_setpoints = {
@@ -356,6 +359,9 @@ def on_mqtt_connect(client, userdata, flags, reason_code, properties=None):
         # ----------------------------------------------------------------------------------
         client.subscribe(TOPIC_TELEMETRY)
         client.subscribe(TOPIC_SOIL)
+        client.subscribe(TOPIC_MEJA1)
+        client.subscribe(TOPIC_MEJA2)
+        client.subscribe(TOPIC_MEJA3)
         client.subscribe(TOPIC_TDS)
         client.subscribe(TOPIC_PYRA)
         client.subscribe(TOPIC_THPR)
@@ -463,6 +469,45 @@ def on_mqtt_message(client, userdata, msg):
                 if is_valid_sensor_value("m3_ph", v): latest_telemetry["meja3"]["ph"] = v
             record_telemetry_snapshot()
             
+        elif topic in [TOPIC_MEJA1, TOPIC_MEJA2, TOPIC_MEJA3]:
+            meja_key = "meja1" if topic == TOPIC_MEJA1 else ("meja2" if topic == TOPIC_MEJA2 else "meja3")
+            now_ms = int(time.time() * 1000)
+            sensors_list = latest_telemetry[meja_key].get("sensors") or [
+                {"id": i, "nama": f"SOIL {i}", "suhu": 0.0, "moisture": 0.0, "ph": 0.0, "timestamp": 0, "online": False}
+                for i in range(1, 5)
+            ]
+            for i in range(1, 5):
+                raw_suhu = payload.get(f"Suhu{i}")
+                raw_moist = payload.get(f"Kelembapan{i}")
+                raw_ph = payload.get(f"pH{i}")
+                if raw_suhu is not None or raw_moist is not None or raw_ph is not None:
+                    s_val = float(raw_suhu) if raw_suhu is not None else 0.0
+                    m_val = float(raw_moist) if raw_moist is not None else 0.0
+                    p_val = float(raw_ph) if raw_ph is not None else 0.0
+                    if s_val > 100: s_val = round(s_val / 10.0, 1)
+                    else: s_val = round(s_val, 1)
+                    if m_val > 100: m_val = round(m_val / 10.0, 1)
+                    else: m_val = round(m_val, 1)
+                    if p_val > 14: p_val = round(p_val / 10.0, 2)
+                    else: p_val = round(p_val, 2)
+                    is_ok = (s_val > 0 or m_val > 0 or p_val > 0)
+                    sensors_list[i - 1] = {
+                        "id": i,
+                        "nama": f"SOIL {i}",
+                        "suhu": s_val,
+                        "moisture": m_val,
+                        "ph": p_val,
+                        "timestamp": now_ms if is_ok else sensors_list[i - 1].get("timestamp", 0),
+                        "online": is_ok
+                    }
+            latest_telemetry[meja_key]["sensors"] = sensors_list
+            online_s = [s for s in sensors_list if s.get("online")]
+            if online_s:
+                latest_telemetry[meja_key]["suhu"] = round(sum(s["suhu"] for s in online_s) / len(online_s), 1)
+                latest_telemetry[meja_key]["kelembapan"] = round(sum(s["moisture"] for s in online_s) / len(online_s), 1)
+                latest_telemetry[meja_key]["ph"] = round(sum(s["ph"] for s in online_s) / len(online_s), 2)
+            record_telemetry_snapshot()
+
         elif topic in [TOPIC_SP_SENSOR_PUB, TOPIC_SP_SENSOR_REC]:
             latest_setpoints["sensor"] = payload
             

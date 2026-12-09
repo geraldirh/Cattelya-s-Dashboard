@@ -1364,6 +1364,8 @@
                         updateGauge('cM3pH', 'vM3pH', data.meja3.ph, 0, 14, '');
                     }
 
+                    if (typeof updateSoilCardsFromTelemetry === "function") updateSoilCardsFromTelemetry(data);
+
                     // Sinkronisasi Aktuator dari MQTT
                     if (data.actuators) {
                         const acts = data.actuators;
