@@ -433,9 +433,6 @@ def on_mqtt_message(client, userdata, msg):
             if "m1_kelembapan" in payload:
                 v = round(float(payload["m1_kelembapan"]) / 10.0, 1)
                 if is_valid_sensor_value("m1_humid", v): latest_telemetry["meja1"]["kelembapan"] = v
-            if "m1_EC" in payload:
-                v = round(float(payload["m1_EC"]) * 0.001, 3)
-                if is_valid_sensor_value(v): latest_telemetry["meja1"]["ec"] = v
             if "m1_pH" in payload:
                 v = round(float(payload["m1_pH"]) / 10.0, 1)
                 if is_valid_sensor_value("m1_ph", v): latest_telemetry["meja1"]["ph"] = v
@@ -447,9 +444,6 @@ def on_mqtt_message(client, userdata, msg):
             if "m2_Moist" in payload:
                 v = round(float(payload["m2_Moist"]) / 10.0, 1)
                 if is_valid_sensor_value("m2_humid", v): latest_telemetry["meja2"]["kelembapan"] = v
-            if "m2_EC" in payload:
-                v = round(float(payload["m2_EC"]) * 0.001, 3)
-                if is_valid_sensor_value(v): latest_telemetry["meja2"]["ec"] = v
             if "m2_pH" in payload:
                 v = round(float(payload["m2_pH"]) / 10.0, 1)
                 if is_valid_sensor_value("m2_ph", v): latest_telemetry["meja2"]["ph"] = v
@@ -461,9 +455,6 @@ def on_mqtt_message(client, userdata, msg):
             if "m3_Moist" in payload:
                 v = round(float(payload["m3_Moist"]) / 10.0, 1)
                 if is_valid_sensor_value("m3_humid", v): latest_telemetry["meja3"]["kelembapan"] = v
-            if "m3_EC" in payload:
-                v = round(float(payload["m3_EC"]) * 0.001, 3)
-                if is_valid_sensor_value(v): latest_telemetry["meja3"]["ec"] = v
             if "m3_pH" in payload:
                 v = round(float(payload["m3_pH"]) / 10.0, 1)
                 if is_valid_sensor_value("m3_ph", v): latest_telemetry["meja3"]["ph"] = v
