@@ -1538,3 +1538,180 @@ document.getElementById('soilCardsGrid')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-open-soil-detail]');
     if (btn) openSoilModal(Number(btn.dataset.openSoilDetail));
 });
+
+// === SENSOR SOIL PERMEJA (3 CARDS + DETAIL MODAL) ===
+const soilState = {
+    meja: [
+        { id: 1, nama: 'MEJA 1', history: [], sensors: [1,2,3,4].map(i => ({ id: i, nama: `SOIL ${i}`, moisture: 0, suhu: 0, ph: 0, timestamp: 0, online: false })) },
+        { id: 2, nama: 'MEJA 2', history: [], sensors: [5,6,7,8].map(i => ({ id: i, nama: `SOIL ${i}`, moisture: 0, suhu: 0, ph: 0, timestamp: 0, online: false })) },
+        { id: 3, nama: 'MEJA 3', history: [], sensors: [9,10,11,12].map(i => ({ id: i, nama: `SOIL ${i}`, moisture: 0, suhu: 0, ph: 0, timestamp: 0, online: false })) }
+    ],
+    activeModalMejaId: null,
+    lastFocused: null
+};
+
+function calcAverage(sensors) {
+    const online = sensors.filter(s => s.online);
+    const count = online.length;
+    if (count === 0) return { moisture: 0, suhu: 0, ph: 0, onlineCount: 0, latestTimestamp: 0, minMoisture: 0, maxMoisture: 0 };
+    const moistures = online.map(s => s.moisture);
+    return {
+        moisture: online.reduce((a, s) => a + s.moisture, 0) / count,
+        suhu: online.reduce((a, s) => a + s.suhu, 0) / count,
+        ph: online.reduce((a, s) => a + s.ph, 0) / count,
+        onlineCount: count,
+        latestTimestamp: Math.max(...online.map(s => s.timestamp || 0)),
+        minMoisture: Math.min(...moistures),
+        maxMoisture: Math.max(...moistures)
+    };
+}
+
+function renderCard(meja) {
+    const card = document.getElementById(`soil-card-meja-${meja.id}`);
+    if (!card) return;
+    const stats = calcAverage(meja.sensors);
+    const mVal = meja.mainMoisture !== undefined ? Number(meja.mainMoisture) : stats.moisture;
+    const sVal = meja.mainSuhu !== undefined ? Number(meja.mainSuhu) : stats.suhu;
+    const pVal = meja.mainPh !== undefined ? Number(meja.mainPh) : stats.ph;
+
+    card.querySelector('[data-field="avg-label"]').textContent = stats.onlineCount > 0 ? `${stats.onlineCount}/4 sensor aktif` : 'Data utama MQTT';
+    card.querySelector('[data-field="moisture"]').textContent = mVal.toFixed(1);
+    card.querySelector('[data-field="suhu"]').textContent = sVal.toFixed(1);
+    card.querySelector('[data-field="ph"]').textContent = pVal.toFixed(2);
+    card.querySelector('[data-field="moisture-bar"]').style.width = `${Math.max(0, Math.min(100, mVal))}%`;
+
+    const hist = meja.history.length ? meja.history : [mVal];
+    card.querySelector('[data-field="min"]').textContent = `${Math.round(Math.min(...hist))}%`;
+    card.querySelector('[data-field="max"]').textContent = `${Math.round(Math.max(...hist))}%`;
+    card.querySelector('[data-field="avg"]').textContent = `${Math.round(hist.reduce((a,b)=>a+b,0)/hist.length)}%`;
+
+    if (stats.latestTimestamp) {
+        const diffSec = Math.max(0, Math.floor((Date.now() - stats.latestTimestamp) / 1000));
+        card.querySelector('[data-field="updated"]').textContent = diffSec < 60 ? `Update ${diffSec} dtk lalu` : `Update ${Math.floor(diffSec/60)} mnt lalu`;
+    }
+}
+
+function renderModal(meja) {
+    const titleEl = document.getElementById('soilModalTitle');
+    if (!titleEl) return;
+    titleEl.textContent = `Meja ${meja.id} - Detail Sensor`;
+    document.querySelectorAll('[data-soil-tab]').forEach(btn => {
+        const active = Number(btn.dataset.soilTab) === meja.id;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+    });
+
+    const miniGrid = document.getElementById('soilModalMiniGrid');
+    miniGrid.innerHTML = meja.sensors.map(s => {
+        if (!s.online) {
+            return `<div class="soil-mini-card offline"><div class="soil-mini-title">${s.nama}</div><div class="soil-mini-offline-msg">Tidak ada data</div></div>`;
+        }
+        const mPct = Math.max(0, Math.min(100, s.moisture));
+        return `
+            <div class="soil-mini-card">
+                <div class="soil-mini-title">${s.nama}</div>
+                <div>
+                    <div class="soil-mini-moisture-val">${s.moisture.toFixed(1)}%</div>
+                    <div class="soil-mini-moisture-track"><div class="soil-mini-moisture-fill" style="width:${mPct}%"></div></div>
+                </div>
+                <div class="soil-mini-sub-row">
+                    <div class="soil-mini-suhu">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+                        <span>${s.suhu.toFixed(1)}&deg;C</span>
+                    </div>
+                    <div class="soil-mini-ph-val">pH ${s.ph.toFixed(2)}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    const stats = calcAverage(meja.sensors);
+    const tbody = document.getElementById('soilModalTableBody');
+    tbody.innerHTML = meja.sensors.map(s => `
+        <tr><td>${s.nama}</td><td>${s.online ? s.moisture.toFixed(1) : '-'}</td><td>${s.online ? s.suhu.toFixed(1) : '-'}</td><td>${s.online ? s.ph.toFixed(2) : '-'}</td></tr>
+    `).join('') + `
+        <tr class="avg-row"><td>Rata-rata</td><td>${stats.moisture.toFixed(1)}</td><td>${stats.suhu.toFixed(1)}</td><td>${stats.ph.toFixed(2)}</td></tr>
+        <tr class="minmax-row"><td>Min / Maks Moisture</td><td colspan="3">${stats.onlineCount > 0 ? `${stats.minMoisture.toFixed(1)}% / ${stats.maxMoisture.toFixed(1)}%` : '-'}</td></tr>
+    `;
+
+    document.getElementById('soilModalUpdatedAt').textContent = stats.latestTimestamp
+        ? `Update terakhir: ${new Date(stats.latestTimestamp).toLocaleTimeString('id-ID', { hour12: false })}`
+        : 'Update terakhir: --:--:--';
+    document.getElementById('soilModalActiveCount').textContent = `${stats.onlineCount}/${meja.sensors.length} sensor aktif`;
+}
+
+function openSoilModal(mejaId) {
+    soilState.activeModalMejaId = mejaId;
+    soilState.lastFocused = document.activeElement;
+    const meja = soilState.meja.find(m => m.id === mejaId);
+    if (!meja) return;
+    renderModal(meja);
+    document.getElementById('soilDetailModal')?.classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+    document.getElementById('soilModalCloseBtn')?.focus();
+}
+
+function closeSoilModal() {
+    document.getElementById('soilDetailModal')?.classList.remove('is-open');
+    document.body.style.overflow = '';
+    soilState.activeModalMejaId = null;
+    if (soilState.lastFocused) soilState.lastFocused.focus();
+}
+
+function updateSoilCardsFromTelemetry(data) {
+    [1, 2, 3].forEach(idx => {
+        const src = data[`meja${idx}`];
+        const meja = soilState.meja[idx - 1];
+        if (!src || !meja) return;
+        if (src.kelembapan !== undefined) meja.mainMoisture = Number(src.kelembapan);
+        if (src.suhu !== undefined) meja.mainSuhu = Number(src.suhu);
+        if (src.ph !== undefined) meja.mainPh = Number(src.ph);
+        if (Array.isArray(src.sensors) && src.sensors.length === 4) {
+            meja.sensors = src.sensors.map((s, i) => ({
+                id: s.id || ((idx - 1) * 4 + i + 1),
+                nama: s.nama || `SOIL ${(idx - 1) * 4 + i + 1}`,
+                moisture: Number(s.moisture || 0),
+                suhu: Number(s.suhu || 0),
+                ph: Number(s.ph || 0),
+                timestamp: Number(s.timestamp || Date.now()),
+                online: Boolean(s.online)
+            }));
+        }
+        const stats = calcAverage(meja.sensors);
+        const histVal = meja.mainMoisture !== undefined ? meja.mainMoisture : stats.moisture;
+        if (histVal > 0) {
+            meja.history.push(histVal);
+            if (meja.history.length > 60) meja.history.shift();
+        }
+        renderCard(meja);
+        if (soilState.activeModalMejaId === meja.id) renderModal(meja);
+    });
+}
+
+function initSoilUI() {
+    soilState.meja.forEach(renderCard);
+    document.getElementById('soilCardsGrid')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-open-soil-detail]');
+        if (btn) openSoilModal(Number(btn.dataset.openSoilDetail));
+    });
+    document.getElementById('soilModalCloseBtn')?.addEventListener('click', closeSoilModal);
+    document.getElementById('soilDetailModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'soilDetailModal') closeSoilModal();
+    });
+    document.querySelectorAll('[data-soil-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.soilTab);
+            soilState.activeModalMejaId = id;
+            const meja = soilState.meja.find(m => m.id === id);
+            if (meja) renderModal(meja);
+        });
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && soilState.activeModalMejaId !== null) closeSoilModal();
+    });
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSoilUI);
+} else {
+    initSoilUI();
+}

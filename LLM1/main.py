@@ -461,43 +461,37 @@ def on_mqtt_message(client, userdata, msg):
             record_telemetry_snapshot()
             
         elif topic in [TOPIC_MEJA1, TOPIC_MEJA2, TOPIC_MEJA3]:
-            meja_key = "meja1" if topic == TOPIC_MEJA1 else ("meja2" if topic == TOPIC_MEJA2 else "meja3")
+            if topic == TOPIC_MEJA1:
+                meja_key, start_idx = "meja1", 1
+            elif topic == TOPIC_MEJA2:
+                meja_key, start_idx = "meja2", 5
+            else:
+                meja_key, start_idx = "meja3", 9
             now_ms = int(time.time() * 1000)
             sensors_list = latest_telemetry[meja_key].get("sensors") or [
-                {"id": i, "nama": f"SOIL {i}", "suhu": 0.0, "moisture": 0.0, "ph": 0.0, "timestamp": 0, "online": False}
-                for i in range(1, 5)
+                {"id": start_idx + idx, "nama": f"SOIL {start_idx + idx}", "suhu": 0.0, "moisture": 0.0, "ph": 0.0, "timestamp": 0, "online": False}
+                for idx in range(4)
             ]
-            for i in range(1, 5):
-                raw_suhu = payload.get(f"Suhu{i}")
-                raw_moist = payload.get(f"Kelembapan{i}")
-                raw_ph = payload.get(f"pH{i}")
+            for idx in range(4):
+                s_num = start_idx + idx
+                raw_suhu = payload.get(f"Suhu{s_num}")
+                raw_moist = payload.get(f"Kelembapan{s_num}")
+                raw_ph = payload.get(f"pH{s_num}")
                 if raw_suhu is not None or raw_moist is not None or raw_ph is not None:
-                    s_val = float(raw_suhu) if raw_suhu is not None else 0.0
-                    m_val = float(raw_moist) if raw_moist is not None else 0.0
-                    p_val = float(raw_ph) if raw_ph is not None else 0.0
-                    if s_val > 100: s_val = round(s_val / 10.0, 1)
-                    else: s_val = round(s_val, 1)
-                    if m_val > 100: m_val = round(m_val / 10.0, 1)
-                    else: m_val = round(m_val, 1)
-                    if p_val > 14: p_val = round(p_val / 10.0, 2)
-                    else: p_val = round(p_val, 2)
+                    s_val = round(float(raw_suhu) / 10.0, 1) if raw_suhu is not None else 0.0
+                    m_val = round(max(0.0, float(raw_moist) / 10.0), 1) if raw_moist is not None else 0.0
+                    p_val = round(float(raw_ph) / 10.0, 2) if raw_ph is not None else 0.0
                     is_ok = (s_val > 0 or m_val > 0 or p_val > 0)
-                    sensors_list[i - 1] = {
-                        "id": i,
-                        "nama": f"SOIL {i}",
+                    sensors_list[idx] = {
+                        "id": s_num,
+                        "nama": f"SOIL {s_num}",
                         "suhu": s_val,
                         "moisture": m_val,
                         "ph": p_val,
-                        "timestamp": now_ms if is_ok else sensors_list[i - 1].get("timestamp", 0),
+                        "timestamp": now_ms if is_ok else sensors_list[idx].get("timestamp", 0),
                         "online": is_ok
                     }
             latest_telemetry[meja_key]["sensors"] = sensors_list
-            online_s = [s for s in sensors_list if s.get("online")]
-            if online_s:
-                latest_telemetry[meja_key]["suhu"] = round(sum(s["suhu"] for s in online_s) / len(online_s), 1)
-                latest_telemetry[meja_key]["kelembapan"] = round(sum(s["moisture"] for s in online_s) / len(online_s), 1)
-                latest_telemetry[meja_key]["ph"] = round(sum(s["ph"] for s in online_s) / len(online_s), 2)
-            record_telemetry_snapshot()
 
         elif topic in [TOPIC_SP_SENSOR_PUB, TOPIC_SP_SENSOR_REC]:
             latest_setpoints["sensor"] = payload
