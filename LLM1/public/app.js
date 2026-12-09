@@ -1533,3 +1533,8 @@ async function testTelegramAlert() {
         Swal.fire('Error', 'Gagal menghubungi server.', 'error');
     }
 }
+
+document.getElementById('soilCardsGrid')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open-soil-detail]');
+    if (btn) openSoilModal(Number(btn.dataset.openSoilDetail));
+});

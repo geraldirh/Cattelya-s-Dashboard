@@ -23,7 +23,7 @@
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800;900&display=swap"
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="/static/style.css?v=20261209">
+    <link rel="stylesheet" href="/static/style.css?v=20261209b">
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -289,7 +289,140 @@
                     </div>
 
                     <div class="col-100">
-                        <section class="soil-cards-grid" id="soilCardsGrid"></section>
+                        <section class="soil-cards-grid" id="soilCardsGrid">
+                            <article class="soil-card" id="soil-card-meja-1">
+                                <div class="soil-card-header">
+                                    <div class="soil-card-title-group">
+                                        <h2 class="soil-card-title">MEJA 1</h2>
+                                        <span class="soil-avg-badge" data-field="avg-label">Rata-rata 0 sensor</span>
+                                    </div>
+                                    <div class="soil-card-icon-badge" aria-hidden="true">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                                    </div>
+                                </div>
+                                <div class="soil-hero-metric">
+                                    <div class="soil-metric-label">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                                        KELEMBABAN TANAH
+                                    </div>
+                                    <div class="soil-hero-value"><span data-field="moisture">0.0</span><span class="soil-hero-unit">%</span></div>
+                                    <div class="soil-moisture-track"><div class="soil-moisture-fill" data-field="moisture-bar" style="width:0%"></div></div>
+                                </div>
+                                <div class="soil-sub-metrics-row">
+                                    <div class="soil-sub-col">
+                                        <div class="soil-metric-label">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+                                            SUHU TANAH
+                                        </div>
+                                        <div class="soil-sub-value"><span data-field="suhu">0.0</span><span class="soil-sub-unit">&deg;C</span></div>
+                                    </div>
+                                    <div class="soil-sub-col">
+                                        <div class="soil-metric-label" style="color:#0D9488;">pH TANAH</div>
+                                        <div class="soil-sub-value" data-field="ph" style="color:#0D9488;">0.00</div>
+                                    </div>
+                                </div>
+                                <div class="soil-stats-chips">
+                                    <div class="soil-stat-chip">Min <strong data-field="min">0%</strong></div>
+                                    <div class="soil-stat-chip">Maks <strong data-field="max">0%</strong></div>
+                                    <div class="soil-stat-chip">Rata-rata <strong data-field="avg">0%</strong></div>
+                                </div>
+                                <footer class="soil-card-footer">
+                                    <span data-field="updated">Menunggu data</span>
+                                    <button type="button" class="soil-detail-btn" data-open-soil-detail="1" aria-label="Lihat detail sensor MEJA 1">
+                                        <span>Detail</span>
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                    </button>
+                                </footer>
+                            </article>
+                            <article class="soil-card" id="soil-card-meja-2">
+                                <div class="soil-card-header">
+                                    <div class="soil-card-title-group">
+                                        <h2 class="soil-card-title">MEJA 2</h2>
+                                        <span class="soil-avg-badge" data-field="avg-label">Rata-rata 0 sensor</span>
+                                    </div>
+                                    <div class="soil-card-icon-badge" aria-hidden="true">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                                    </div>
+                                </div>
+                                <div class="soil-hero-metric">
+                                    <div class="soil-metric-label">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                                        KELEMBABAN TANAH
+                                    </div>
+                                    <div class="soil-hero-value"><span data-field="moisture">0.0</span><span class="soil-hero-unit">%</span></div>
+                                    <div class="soil-moisture-track"><div class="soil-moisture-fill" data-field="moisture-bar" style="width:0%"></div></div>
+                                </div>
+                                <div class="soil-sub-metrics-row">
+                                    <div class="soil-sub-col">
+                                        <div class="soil-metric-label">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+                                            SUHU TANAH
+                                        </div>
+                                        <div class="soil-sub-value"><span data-field="suhu">0.0</span><span class="soil-sub-unit">&deg;C</span></div>
+                                    </div>
+                                    <div class="soil-sub-col">
+                                        <div class="soil-metric-label" style="color:#0D9488;">pH TANAH</div>
+                                        <div class="soil-sub-value" data-field="ph" style="color:#0D9488;">0.00</div>
+                                    </div>
+                                </div>
+                                <div class="soil-stats-chips">
+                                    <div class="soil-stat-chip">Min <strong data-field="min">0%</strong></div>
+                                    <div class="soil-stat-chip">Maks <strong data-field="max">0%</strong></div>
+                                    <div class="soil-stat-chip">Rata-rata <strong data-field="avg">0%</strong></div>
+                                </div>
+                                <footer class="soil-card-footer">
+                                    <span data-field="updated">Menunggu data</span>
+                                    <button type="button" class="soil-detail-btn" data-open-soil-detail="2" aria-label="Lihat detail sensor MEJA 2">
+                                        <span>Detail</span>
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                    </button>
+                                </footer>
+                            </article>
+                            <article class="soil-card" id="soil-card-meja-3">
+                                <div class="soil-card-header">
+                                    <div class="soil-card-title-group">
+                                        <h2 class="soil-card-title">MEJA 3</h2>
+                                        <span class="soil-avg-badge" data-field="avg-label">Rata-rata 0 sensor</span>
+                                    </div>
+                                    <div class="soil-card-icon-badge" aria-hidden="true">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                                    </div>
+                                </div>
+                                <div class="soil-hero-metric">
+                                    <div class="soil-metric-label">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                                        KELEMBABAN TANAH
+                                    </div>
+                                    <div class="soil-hero-value"><span data-field="moisture">0.0</span><span class="soil-hero-unit">%</span></div>
+                                    <div class="soil-moisture-track"><div class="soil-moisture-fill" data-field="moisture-bar" style="width:0%"></div></div>
+                                </div>
+                                <div class="soil-sub-metrics-row">
+                                    <div class="soil-sub-col">
+                                        <div class="soil-metric-label">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+                                            SUHU TANAH
+                                        </div>
+                                        <div class="soil-sub-value"><span data-field="suhu">0.0</span><span class="soil-sub-unit">&deg;C</span></div>
+                                    </div>
+                                    <div class="soil-sub-col">
+                                        <div class="soil-metric-label" style="color:#0D9488;">pH TANAH</div>
+                                        <div class="soil-sub-value" data-field="ph" style="color:#0D9488;">0.00</div>
+                                    </div>
+                                </div>
+                                <div class="soil-stats-chips">
+                                    <div class="soil-stat-chip">Min <strong data-field="min">0%</strong></div>
+                                    <div class="soil-stat-chip">Maks <strong data-field="max">0%</strong></div>
+                                    <div class="soil-stat-chip">Rata-rata <strong data-field="avg">0%</strong></div>
+                                </div>
+                                <footer class="soil-card-footer">
+                                    <span data-field="updated">Menunggu data</span>
+                                    <button type="button" class="soil-detail-btn" data-open-soil-detail="3" aria-label="Lihat detail sensor MEJA 3">
+                                        <span>Detail</span>
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                    </button>
+                                </footer>
+                            </article>
+                        </section>
                     </div>
 
                 </div>
@@ -878,7 +1011,7 @@
     </div>
 
     <!-- â•â•â•â•â•â•â•â•â•â•â• JAVASCRIPT â•â•â•â•â•â•â•â•â•â•â• -->
-    <script src="/static/app.js?v=20261209"></script>
+    <script src="/static/app.js?v=20261209b"></script>
 
     <!-- MODAL DETAIL SENSOR PERMEJA -->
     <div class="soil-modal-overlay" id="soilDetailModal" role="dialog" aria-modal="true" aria-labelledby="soilModalTitle">
