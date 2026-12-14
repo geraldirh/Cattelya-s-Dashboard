@@ -826,10 +826,7 @@
                         series = [{ name: 'pH', type: 'area', data: soilPh }];
                         yaxisOptions = [{ title: { text: 'pH', style: { color: '#ec4899' } }, labels: { style: { colors: '#ec4899' }, formatter: v => v.toFixed(2) } }];
                         colors = ['#ec4899']; strokeWidth = [2];
-                    } else if (selection === 'soilEc') {
-                        series = [{ name: 'Conductivity (mS/cm)', type: 'area', data: soilEc }];
-                        yaxisOptions = [{ title: { text: 'Conductivity (mS/cm)', style: { color: '#14b8a6' } }, labels: { style: { colors: '#14b8a6' }, formatter: v => v.toFixed(3) } }];
-                        colors = ['#14b8a6']; strokeWidth = [2];
+
                     } 
                     // Comparison Configurations
                     else if (selection === 'compEnv') {
@@ -852,16 +849,7 @@
                             { seriesName: 'Kelembapan Tanah (%)', opposite: true, title: { text: 'Kelembapan (%)', style: { color: '#0ea5e9' } }, labels: { style: { colors: '#0ea5e9' }, formatter: v => v.toFixed(1) } }
                         ];
                         colors = ['#f97316', '#0ea5e9']; strokeWidth = [2, 2];
-                    } else if (selection === 'compPhEc') {
-                        series = [
-                            { name: 'pH', type: 'area', data: soilPh },
-                            { name: 'Conductivity (mS/cm)', type: 'area', data: soilEc }
-                        ];
-                        yaxisOptions = [
-                            { seriesName: 'pH', title: { text: 'pH', style: { color: '#ec4899' } }, labels: { style: { colors: '#ec4899' }, formatter: v => v.toFixed(2) } },
-                            { seriesName: 'Conductivity (mS/cm)', opposite: true, title: { text: 'Conductivity (mS/cm)', style: { color: '#14b8a6' } }, labels: { style: { colors: '#14b8a6' }, formatter: v => v.toFixed(3) } }
-                        ];
-                        colors = ['#ec4899', '#14b8a6']; strokeWidth = [2, 2];
+
                     }
 
                     const opt = {

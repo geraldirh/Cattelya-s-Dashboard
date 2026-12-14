@@ -307,7 +307,7 @@ def is_valid_sensor_value(key: str, val) -> bool:
     if not spec:
         return True
 
-    # Jika nilai 0 tapi sensor ini tidak memperbolehkan 0 (misal pH, Suhu, Humid, EC) -> anomali / error pembacaan
+    # Jika nilai 0 tapi sensor ini tidak memperbolehkan 0 (misal pH, Suhu, Humid) -> anomali / error pembacaan
     if fval == 0 and not spec.get("allow_zero", False):
         return False
 
@@ -1021,7 +1021,6 @@ class SetpointDurasi(BaseModel):
 class SoilSensor(BaseModel):
     suhu: float
     kelembapan: float
-    ec: Optional[float] = None
     ph: float
 
 class ActuatorActions(BaseModel):
