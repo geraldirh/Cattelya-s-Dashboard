@@ -1,6 +1,7 @@
 /* â”€â”€ State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
         let chatAttachedImageBase64 = null;
         let logsChart = null;
+        let lastLogsFetchAt = 0;
         let actuatorMode = 'unknown';
 
         // Persistent Client ID to keep chats isolated per browser
@@ -620,6 +621,7 @@
                 const res = await fetch('/get-logs?period=' + period);
                 const data = await res.json();
                 if (!res.ok) throw new Error();
+                lastLogsFetchAt = Date.now();
                 const logs = data.logs;
                 const tableData = data.table_logs || [...logs].reverse();
                 tbody.innerHTML = '';
@@ -1260,13 +1262,36 @@
             setMetricText('vM3Humid', 75, '%');
             updateGauge('cM3pH', 'vM3pH', 6.7, 0, 14, '');
 
-            // Polling telemetry real-time
+            // Polling telemetry real-time (hemat request saat tab browser disembunyikan)
             fetchRealTimeTelemetry();
-            setInterval(fetchRealTimeTelemetry, 15000); // Dipercepat dari 30s ke 15s
+            setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    fetchRealTimeTelemetry();
+                }
+            }, 15000);
 
-            // Data Logger real-time
-            fetchAndPopulateLogs();
-            setInterval(() => fetchAndPopulateLogs(true), 15000); // Silent update tiap 15 detik untuk chart dan tabel logger
+            // Data Logger: hanya fetch saat tab Logger aktif & interval 60 detik selaras jadwal insert DB
+            const isLoggerTabActive = () => {
+                const el = document.getElementById('logger-tab');
+                return Boolean(el && el.classList.contains('active'));
+            };
+            if (isLoggerTabActive()) {
+                fetchAndPopulateLogs();
+            }
+            setInterval(() => {
+                if (document.visibilityState === 'visible' && isLoggerTabActive()) {
+                    fetchAndPopulateLogs(true);
+                }
+            }, 60000);
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    fetchRealTimeTelemetry();
+                    if (isLoggerTabActive() && (Date.now() - lastLogsFetchAt) >= 60000) {
+                        fetchAndPopulateLogs(true);
+                    }
+                }
+            });
 
             // Cuaca awal dan berkala
             fetchWeather();

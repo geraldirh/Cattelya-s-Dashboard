@@ -628,12 +628,19 @@ async def log_telemetry_to_supabase():
                 telemetry_data["created_at"] = target_iso
                 actuator_data["created_at"] = target_iso
 
-                check_exist = supabase.table("sensor_logs").select("id").eq("created_at", target_iso).limit(1).execute()
-                if check_exist.data:
-                    print(f"[LOG SCHEDULER] Skip duplikasi: {target_iso}")
-                else:
+                def _insert_minute_logs():
+                    check_exist = supabase.table("sensor_logs").select("id").eq("created_at", target_iso).limit(1).execute()
+                    if check_exist.data:
+                        return False
                     supabase.table("sensor_logs").insert(telemetry_data).execute()
                     supabase.table("actuator_logs").insert(actuator_data).execute()
+                    return True
+
+                inserted = await asyncio.to_thread(_insert_minute_logs)
+                if not inserted:
+                    print(f"[LOG SCHEDULER] Skip duplikasi: {target_iso}")
+                else:
+                    _logs_cache.clear()
                     print(f"[LOG SCHEDULER] OK - {target_iso}")
             else:
                 secs_since = int(time.time() - last_upd) if last_upd > 0 else -1
@@ -992,138 +999,151 @@ async def analyze_greenhouse_metrics(metrics: GreenhouseMetrics):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Terjadi kesalahan saat menganalisis data sensor: {str(e)}")
 
+# Cache in-memory untuk /get-logs (TTL 30 detik, otomatis di-clear saat insert menit baru)
+_logs_cache: dict[str, tuple[float, dict]] = {}
+_logs_cache_lock = asyncio.Lock()
+LOGS_CACHE_TTL = 30.0
+
+PERIOD_LIMIT_MAP = {
+    "1h": 60,
+    "3h": 180,
+    "6h": 360,
+    "1d": 1440,
+    "3d": 4320,
+    "1w": 10080,
+    "1m": 43200,
+}
+
+def _format_iso_to_wib(ts_str: str) -> str:
+    if not ts_str or "T" not in ts_str:
+        return ts_str
+    import datetime
+    try:
+        utc_dt = datetime.datetime.fromisoformat(ts_str[:19])
+        local_dt = utc_dt + datetime.timedelta(hours=7)
+        return local_dt.strftime("%d-%m-%Y %H:%M:%S")
+    except Exception:
+        return ts_str
+
+def _fetch_and_build_logs_sync(limit_val: int) -> dict:
+    raw_data = []
+    act_list = []
+    page_size = 1000
+
+    for offset in range(0, limit_val, page_size):
+        chunk_limit = min(page_size, limit_val - offset)
+        resp = supabase.table("sensor_logs").select("*").order("created_at", desc=True).range(offset, offset + chunk_limit - 1).execute()
+        act_resp = supabase.table("actuator_logs").select("*").order("created_at", desc=True).range(offset, offset + chunk_limit - 1).execute()
+
+        if not resp.data:
+            break
+
+        raw_data.extend(resp.data)
+        if act_resp.data:
+            act_list.extend(act_resp.data)
+
+        if len(resp.data) < chunk_limit:
+            break
+
+    # O(1) dictionary lookup berdasarkan prefix menit YYYY-MM-DDTHH:MM
+    act_by_prefix: dict[str, dict] = {}
+    for a in act_list:
+        ca = a.get("created_at") or ""
+        if ca:
+            p = ca[:16]
+            if p not in act_by_prefix:
+                act_by_prefix[p] = a
+
+    def format_row(row: dict):
+        ts_str = row.get("created_at") or ""
+        prefix = ts_str[:16] if ts_str else ""
+        act_row = act_by_prefix.get(prefix, {})
+        ts = _format_iso_to_wib(ts_str)
+        return ts, {
+            "timestamp": ts,
+            "air_temperature": row.get("air_temperature"),
+            "air_humidity": row.get("air_humidity"),
+            "lux": row.get("lux"),
+            "tds": row.get("tds"),
+            "meja1": {"suhu": row.get("m1_suhu"), "kelembapan": row.get("m1_humid"), "ph": row.get("m1_ph")},
+            "meja2": {"suhu": row.get("m2_suhu"), "kelembapan": row.get("m2_humid"), "ph": row.get("m2_ph")},
+            "meja3": {"suhu": row.get("m3_suhu"), "kelembapan": row.get("m3_humid"), "ph": row.get("m3_ph")},
+            "actions": {
+                "exhaust_fan": act_row.get("exhaust_fan", 0),
+                "penyiraman_air": act_row.get("penyiraman_air", 0),
+                "penyiraman_pupuk": act_row.get("penyiraman_pupuk", 0),
+                "mist_ruangan": act_row.get("mist_ruangan", 0),
+                "mode": act_row.get("mode", "auto")
+            }
+        }
+
+    # 1. Data khusus Tabel: 60 entri terbaru tanpa downsampling
+    formatted_table_logs = []
+    seen_table_ts = set()
+    for row in raw_data:
+        ts, item = format_row(row)
+        if ts not in seen_table_ts:
+            seen_table_ts.add(ts)
+            formatted_table_logs.append(item)
+        if len(formatted_table_logs) >= 60:
+            break
+
+    # 2. Data khusus Grafik: Downsampling jika >150 titik
+    chart_raw = raw_data
+    if len(chart_raw) > 150:
+        step_val = len(chart_raw) // 150
+        chart_raw = chart_raw[::step_val]
+
+    formatted_chart_logs = []
+    seen_chart_ts = set()
+    for row in reversed(chart_raw):
+        ts, item = format_row(row)
+        if ts not in seen_chart_ts:
+            seen_chart_ts.add(ts)
+            formatted_chart_logs.append(item)
+
+    # 3. Data khusus Timeline Aktuator (Raw per-menit tanpa downsampling)
+    formatted_actuator_logs = []
+    for a in reversed(act_list):
+        ts_a = _format_iso_to_wib(a.get("created_at") or "")
+        formatted_actuator_logs.append({
+            "timestamp": ts_a,
+            "exhaust_fan": a.get("exhaust_fan", 0),
+            "penyiraman_air": a.get("penyiraman_air", 0),
+            "penyiraman_pupuk": a.get("penyiraman_pupuk", 0),
+            "mist_ruangan": a.get("mist_ruangan", 0),
+            "mode": a.get("mode", "auto")
+        })
+
+    return {
+        "status": "success",
+        "logs": formatted_chart_logs,
+        "table_logs": formatted_table_logs,
+        "actuator_logs": formatted_actuator_logs
+    }
+
 # Endpoint untuk mengambil data log riwayat parameter greenhouse
 @app.get("/get-logs")
 async def get_logs(period: str = "1h"):
     if supabase:
-        try:
-            # Setel limit berdasarkan periode
-            if period == "1h":
-                limit_val = 60
-            elif period == "3h":
-                limit_val = 180
-            elif period == "6h":
-                limit_val = 360
-            elif period == "1d":
-                limit_val = 1440
-            elif period == "3d":
-                limit_val = 4320
-            elif period == "1w":
-                limit_val = 10080
-            elif period == "1m":
-                limit_val = 43200
-            else:
-                limit_val = 60
-                
-            # Mengambil data terbaru dari supabase (dengan pagination karena limit Supabase 1000 per request)
-            raw_data = []
-            act_list = []
-            page_size = 1000
-            
-            for offset in range(0, limit_val, page_size):
-                chunk_limit = min(page_size, limit_val - offset)
-                resp = supabase.table("sensor_logs").select("*").order("created_at", desc=True).range(offset, offset + chunk_limit - 1).execute()
-                act_resp = supabase.table("actuator_logs").select("*").order("created_at", desc=True).range(offset, offset + chunk_limit - 1).execute()
-                
-                if not resp.data:
-                    break
-                    
-                raw_data.extend(resp.data)
-                act_list.extend(act_resp.data)
-                
-                if len(resp.data) < chunk_limit:
-                    break
-            
-            import datetime
-            def format_row(row):
-                ts_str = row.get("created_at", "")
-                prefix = ts_str[:16] if ts_str else ""
-                act_row = {}
-                for a in act_list:
-                    if a.get("created_at", "").startswith(prefix):
-                        act_row = a
-                        break
+        cache_key = period if period in PERIOD_LIMIT_MAP else "1h"
+        now = time.time()
+        cached = _logs_cache.get(cache_key)
+        if cached and (now - cached[0]) < LOGS_CACHE_TTL:
+            return cached[1]
 
-                ts = ts_str
-                if "T" in ts:
-                    try:
-                        utc_dt = datetime.datetime.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S")
-                        local_dt = utc_dt + datetime.timedelta(hours=7)
-                        ts = local_dt.strftime("%d-%m-%Y %H:%M:%S")
-                    except Exception:
-                        ts = ts_str
-                return ts, {
-                    "timestamp": ts,
-                    "air_temperature": row.get("air_temperature"),
-                    "air_humidity": row.get("air_humidity"),
-                    "lux": row.get("lux"),
-                    "tds": row.get("tds"),
-                    "meja1": {"suhu": row.get("m1_suhu"), "kelembapan": row.get("m1_humid"), "ph": row.get("m1_ph")},
-                    "meja2": {"suhu": row.get("m2_suhu"), "kelembapan": row.get("m2_humid"), "ph": row.get("m2_ph")},
-                    "meja3": {"suhu": row.get("m3_suhu"), "kelembapan": row.get("m3_humid"), "ph": row.get("m3_ph")},
-                    "actions": {
-                        "exhaust_fan": act_row.get("exhaust_fan", 0),
-                        "penyiraman_air": act_row.get("penyiraman_air", 0),
-                        "penyiraman_pupuk": act_row.get("penyiraman_pupuk", 0),
-                        "mist_ruangan": act_row.get("mist_ruangan", 0),
-                        "mode": act_row.get("mode", "auto")
-                    }
-                }
+        async with _logs_cache_lock:
+            cached = _logs_cache.get(cache_key)
+            if cached and (time.time() - cached[0]) < LOGS_CACHE_TTL:
+                return cached[1]
+            try:
+                limit_val = PERIOD_LIMIT_MAP[cache_key]
+                payload = await asyncio.to_thread(_fetch_and_build_logs_sync, limit_val)
+                _logs_cache[cache_key] = (time.time(), payload)
+                return payload
+            except Exception as e:
+                print(f"Error fetching logs from Supabase: {e}")
 
-            # 1. Data khusus Tabel: Ambil 60 entri data terbaru per menit tanpa downsampling
-            formatted_table_logs = []
-            seen_table_ts = set()
-            for row in raw_data:
-                ts, item = format_row(row)
-                if ts not in seen_table_ts:
-                    seen_table_ts.add(ts)
-                    formatted_table_logs.append(item)
-                if len(formatted_table_logs) >= 60:
-                    break
-
-            # 2. Data khusus Grafik: Downsampling jika rentang waktu panjang (>150 titik) agar performa browser optimal
-            chart_raw = raw_data
-            if len(chart_raw) > 150:
-                step_val = len(chart_raw) // 150
-                chart_raw = chart_raw[::step_val]
-
-            formatted_chart_logs = []
-            seen_chart_ts = set()
-            for row in reversed(chart_raw):
-                ts, item = format_row(row)
-                if ts not in seen_chart_ts:
-                    seen_chart_ts.add(ts)
-                    formatted_chart_logs.append(item)
-
-            # 3. Data khusus Timeline Aktuator (Raw per-menit tanpa downsampling agar durasi/interval ON-OFF 100% presisi)
-            formatted_actuator_logs = []
-            for a in reversed(act_list):
-                ts_a = a.get("created_at", "")
-                if "T" in ts_a:
-                    try:
-                        utc_dt = datetime.datetime.strptime(ts_a[:19], "%Y-%m-%dT%H:%M:%S")
-                        local_dt = utc_dt + datetime.timedelta(hours=7)
-                        ts_a = local_dt.strftime("%d-%m-%Y %H:%M:%S")
-                    except Exception:
-                        pass
-                formatted_actuator_logs.append({
-                    "timestamp": ts_a,
-                    "exhaust_fan": a.get("exhaust_fan", 0),
-                    "penyiraman_air": a.get("penyiraman_air", 0),
-                    "penyiraman_pupuk": a.get("penyiraman_pupuk", 0),
-                    "mist_ruangan": a.get("mist_ruangan", 0),
-                    "mode": a.get("mode", "auto")
-                })
-
-            return {
-                "status": "success", 
-                "logs": formatted_chart_logs,
-                "table_logs": formatted_table_logs,
-                "actuator_logs": formatted_actuator_logs
-            }
-        except Exception as e:
-            print(f"Error fetching logs from Supabase: {e}")
-            
     return {"status": "success", "logs": sensor_logs, "table_logs": sensor_logs}
 
 # Endpoint untuk obrolan interaktif konsultasi anggrek (chatbot terbatas konteks anggrek)
