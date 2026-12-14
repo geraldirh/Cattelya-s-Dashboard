@@ -570,12 +570,167 @@
         }
 
         /* â”€â”€ Logger â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+        let activeLogView = 'env';
+        let cachedTableLogs = [];
+
+        window.switchLogView = function(view) {
+            activeLogView = view;
+            document.querySelectorAll('[data-log-tab]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.logTab === view);
+            });
+            renderLogTableView(cachedTableLogs, true);
+        };
+
+        function renderLogTableView(tableData, silent = false) {
+            const thead = document.getElementById('logsTableHead');
+            const tbody = document.getElementById('logsTableBody');
+            const strip = document.getElementById('logSummaryStrip');
+            if (!thead || !tbody) return;
+
+            const fmtTimeCell = (ts) => {
+                if (!ts) return '<span class="log-null">&mdash;</span>';
+                const parts = String(ts).trim().split(' ');
+                if (parts.length === 2 && parts[0].includes('-')) {
+                    const dp = parts[0].split('-');
+                    const shortDate = dp.length >= 2 ? `${dp[0]}/${dp[1]}` : parts[0];
+                    return `<div class="log-time-cell"><span class="log-clock">${parts[1]}</span><span class="log-date">${shortDate}</span></div>`;
+                }
+                return `<span class="log-clock">${ts}</span>`;
+            };
+            const fmtDec = (val, dec, suffix) => {
+                if (val == null || val === '' || Number.isNaN(Number(val))) {
+                    return '<span class="log-null">&mdash;</span>';
+                }
+                return `${Number(val).toFixed(dec)}${suffix}`;
+            };
+            const fmtAct = (val, cls) => {
+                if (val === 1) return `<span class="log-badge act-on ${cls}">ON</span>`;
+                if (val === 0) return '<span class="log-badge act-off">OFF</span>';
+                return '<span class="log-null">&mdash;</span>';
+            };
+            const avgValid = (arr) => {
+                const valid = arr.filter(v => v != null && v !== '' && !Number.isNaN(Number(v))).map(Number);
+                return valid.length ? (valid.reduce((a, b) => a + b, 0) / valid.length) : null;
+            };
+            const firstValid = (arr) => {
+                for (const v of arr) {
+                    if (v != null && v !== '' && !Number.isNaN(Number(v))) return Number(v);
+                }
+                return null;
+            };
+
+            const viewHeaders = {
+                env: '<tr><th>Waktu</th><th>Suhu Udara</th><th>Kelembapan Udara</th><th>Intensitas Cahaya</th><th>TDS Nutrisi</th></tr>',
+                soil: '<tr><th>Waktu</th><th>Meja 1</th><th>Meja 2</th><th>Meja 3</th></tr>',
+                actuator: '<tr><th>Waktu</th><th>Mode</th><th>Kipas Exhaust</th><th>Pompa Air</th><th>Pompa Pupuk</th><th>Mist Ruangan</th></tr>'
+            };
+            thead.innerHTML = viewHeaders[activeLogView] || viewHeaders.env;
+
+            if (strip) {
+                if (!tableData || tableData.length === 0) {
+                    strip.innerHTML = '';
+                } else if (activeLogView === 'env') {
+                    const avgT = avgValid(tableData.map(l => l.air_temperature));
+                    const avgH = avgValid(tableData.map(l => l.air_humidity));
+                    const curLux = firstValid(tableData.map(l => l.lux));
+                    const curTds = firstValid(tableData.map(l => l.tds));
+                    strip.innerHTML = `
+                        <div class="log-kpi-card"><span class="log-kpi-lbl">Rata-rata Suhu</span><span class="log-kpi-val">${avgT != null ? avgT.toFixed(1) + '&deg;C' : '&mdash;'}</span></div>
+                        <div class="log-kpi-card"><span class="log-kpi-lbl">Rata-rata Kelembapan</span><span class="log-kpi-val">${avgH != null ? avgH.toFixed(1) + '%' : '&mdash;'}</span></div>
+                        <div class="log-kpi-card"><span class="log-kpi-lbl">Cahaya Terakhir</span><span class="log-kpi-val">${curLux != null ? curLux.toFixed(0) + ' Lux' : '&mdash;'}</span></div>
+                        <div class="log-kpi-card"><span class="log-kpi-lbl">TDS Terakhir</span><span class="log-kpi-val">${curTds != null ? curTds.toFixed(0) + ' ppm' : '&mdash;'}</span></div>
+                    `;
+                } else if (activeLogView === 'soil') {
+                    strip.innerHTML = [1, 2, 3].map(n => {
+                        const key = `meja${n}`;
+                        const avgM = avgValid(tableData.map(l => l[key]?.kelembapan));
+                        const avgS = avgValid(tableData.map(l => l[key]?.suhu));
+                        const avgP = avgValid(tableData.map(l => l[key]?.ph));
+                        return `
+                            <div class="log-kpi-card">
+                                <span class="log-kpi-lbl">Rata-rata Meja ${n}</span>
+                                <span class="log-kpi-val" style="color:#2563eb;">${avgM != null ? avgM.toFixed(1) + '%' : '&mdash;'}</span>
+                                <span class="log-kpi-sub">${avgS != null ? avgS.toFixed(1) + '&deg;C' : '-'} &middot; pH ${avgP != null ? avgP.toFixed(1) : '-'}</span>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    const total = tableData.length;
+                    const countOn = (k) => tableData.filter(l => l.actions?.[k] === 1).length;
+                    strip.innerHTML = `
+                        <div class="log-kpi-card"><span class="log-kpi-lbl">Kipas Exhaust</span><span class="log-kpi-val">${countOn('exhaust_fan')}/${total}</span><span class="log-kpi-sub">log aktif (ON)</span></div>
+                        <div class="log-kpi-card"><span class="log-kpi-lbl">Pompa Air</span><span class="log-kpi-val">${countOn('penyiraman_air')}/${total}</span><span class="log-kpi-sub">log aktif (ON)</span></div>
+                        <div class="log-kpi-card"><span class="log-kpi-lbl">Pompa Pupuk</span><span class="log-kpi-val">${countOn('penyiraman_pupuk')}/${total}</span><span class="log-kpi-sub">log aktif (ON)</span></div>
+                        <div class="log-kpi-card"><span class="log-kpi-lbl">Mist Ruangan</span><span class="log-kpi-val">${countOn('mist_ruangan')}/${total}</span><span class="log-kpi-sub">log aktif (ON)</span></div>
+                    `;
+                }
+            }
+
+            tbody.innerHTML = '';
+            if (!tableData || tableData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="padding:28px;color:#64748b;">Belum ada data riwayat.</td></tr>';
+                return;
+            }
+
+            const fmtSoilCell = (mObj) => {
+                if (!mObj || (mObj.kelembapan == null && mObj.suhu == null && mObj.ph == null)) {
+                    return '<span class="log-null">&mdash;</span>';
+                }
+                const mStr = mObj.kelembapan != null ? `${Number(mObj.kelembapan).toFixed(1)}%` : '&mdash;';
+                const sStr = mObj.suhu != null ? `${Number(mObj.suhu).toFixed(1)}&deg;C` : '-';
+                const pStr = mObj.ph != null ? `pH ${Number(mObj.ph).toFixed(1)}` : 'pH -';
+                return `<div class="log-soil-cell"><span class="log-soil-moist">${mStr}</span><span class="log-soil-sub">${sStr} &middot; ${pStr}</span></div>`;
+            };
+
+            tableData.forEach((log, idx) => {
+                const tr = document.createElement('tr');
+                if (activeLogView === 'env') {
+                    tr.innerHTML = `
+                        <td>${fmtTimeCell(log.timestamp)}</td>
+                        <td>${fmtDec(log.air_temperature, 1, '&deg;C')}</td>
+                        <td>${fmtDec(log.air_humidity, 1, '%')}</td>
+                        <td>${fmtDec(log.lux, 0, ' Lux')}</td>
+                        <td>${fmtDec(log.tds, 0, ' ppm')}</td>
+                    `;
+                } else if (activeLogView === 'soil') {
+                    tr.innerHTML = `
+                        <td>${fmtTimeCell(log.timestamp)}</td>
+                        <td>${fmtSoilCell(log.meja1)}</td>
+                        <td>${fmtSoilCell(log.meja2)}</td>
+                        <td>${fmtSoilCell(log.meja3)}</td>
+                    `;
+                } else {
+                    const actions = log.actions || { exhaust_fan: null, penyiraman_air: null, penyiraman_pupuk: null, mist_ruangan: null };
+                    const modeStr = actions.mode === 'manual'
+                        ? '<span class="log-badge mode-manual">Manual</span>'
+                        : '<span class="log-badge mode-auto">Auto</span>';
+                    tr.innerHTML = `
+                        <td>${fmtTimeCell(log.timestamp)}</td>
+                        <td>${modeStr}</td>
+                        <td>${fmtAct(actions.exhaust_fan, 'act-fan')}</td>
+                        <td>${fmtAct(actions.penyiraman_air, 'act-water')}</td>
+                        <td>${fmtAct(actions.penyiraman_pupuk, 'act-nutri')}</td>
+                        <td>${fmtAct(actions.mist_ruangan, 'act-mist')}</td>
+                    `;
+                }
+
+                if (!silent && typeof gsap !== 'undefined') {
+                    tr.style.opacity = 0;
+                    tr.style.transform = 'translateY(8px)';
+                    tbody.appendChild(tr);
+                    gsap.to(tr, { opacity: 1, y: 0, duration: 0.25, delay: Math.min(idx * 0.015, 0.25), ease: "power2.out" });
+                } else {
+                    tbody.appendChild(tr);
+                }
+            });
+        }
+
         async function fetchAndPopulateLogs(silent = false) {
             const tbody = document.getElementById('logsTableBody');
             const timeRangeEl = document.getElementById('timeRangeSelector');
             const period = timeRangeEl ? timeRangeEl.value : '1h';
-            if (!silent) {
-                tbody.innerHTML = Array(5).fill('<tr>' + Array(12).fill('<td><div class="skeleton" style="height: 20px; width: 100%;"></div></td>').join('') + '</tr>').join('');
+            if (!silent && tbody) {
+                tbody.innerHTML = Array(5).fill('<tr>' + Array(5).fill('<td><div class="skeleton" style="height: 20px; width: 100%;"></div></td>').join('') + '</tr>').join('');
             }
             try {
                 const res = await fetch('/get-logs?period=' + period);
@@ -584,65 +739,8 @@
                 lastLogsFetchAt = Date.now();
                 const logs = data.logs;
                 const tableData = data.table_logs || [...logs].reverse();
-                tbody.innerHTML = '';
-                const fmtTimeCell = (ts) => {
-                    if (!ts) return '<span class="log-null">&mdash;</span>';
-                    const parts = String(ts).trim().split(' ');
-                    if (parts.length === 2 && parts[0].includes('-')) {
-                        const dp = parts[0].split('-');
-                        const shortDate = dp.length >= 2 ? `${dp[0]}/${dp[1]}` : parts[0];
-                        return `<div class="log-time-cell"><span class="log-clock">${parts[1]}</span><span class="log-date">${shortDate}</span></div>`;
-                    }
-                    return `<span class="log-clock">${ts}</span>`;
-                };
-                const fmtDec = (val, dec, suffix) => {
-                    if (val == null || val === '' || Number.isNaN(Number(val))) {
-                        return '<span class="log-null">&mdash;</span>';
-                    }
-                    return `${Number(val).toFixed(dec)}${suffix}`;
-                };
-                const fmtAct = (val, cls) => {
-                    if (val === 1) return `<span class="log-badge act-on ${cls}">ON</span>`;
-                    if (val === 0) return '<span class="log-badge act-off">OFF</span>';
-                    return '<span class="log-null">&mdash;</span>';
-                };
-
-                tableData.forEach((log, idx) => {
-                    const tr = document.createElement('tr');
-                    tr.style.opacity = 0;
-                    tr.style.transform = 'translateY(10px)';
-                    const actions = log.actions || {
-                        exhaust_fan: null,
-                        penyiraman_air: null,
-                        penyiraman_pupuk: null,
-                        mist_ruangan: null
-                    };
-                    const modeStr = actions.mode === 'manual'
-                        ? '<span class="log-badge mode-manual">Manual</span>'
-                        : '<span class="log-badge mode-auto">Auto</span>';
-                    tr.innerHTML = `
-                <td>${fmtTimeCell(log.timestamp)}</td>
-                <td>${fmtDec(log.air_temperature, 1, '&deg;C')}</td>
-                <td>${fmtDec(log.air_humidity, 1, '%')}</td>
-                <td>${fmtDec(log.lux, 0, ' Lux')}</td>
-                <td>${fmtDec(log.tds, 0, ' ppm')}</td>
-                <td class="col-group-start">${fmtDec(log.meja1?.kelembapan, 1, '%')}</td>
-                <td>${fmtDec(log.meja2?.kelembapan, 1, '%')}</td>
-                <td>${fmtDec(log.meja3?.kelembapan, 1, '%')}</td>
-                <td class="col-group-start">${modeStr}</td>
-                <td>${fmtAct(actions.exhaust_fan, 'act-fan')}</td>
-                <td>${fmtAct(actions.penyiraman_air, 'act-water')}</td>
-                <td>${fmtAct(actions.penyiraman_pupuk, 'act-nutri')}</td>
-                <td>${fmtAct(actions.mist_ruangan, 'act-mist')}</td>`;
-                    tbody.appendChild(tr);
-                    
-                    if (!silent && typeof gsap !== 'undefined') {
-                        gsap.to(tr, { opacity: 1, y: 0, duration: 0.25, delay: Math.min(idx * 0.015, 0.25), ease: "power2.out" });
-                    } else {
-                        tr.style.opacity = 1;
-                        tr.style.transform = 'none';
-                    }
-                });
+                cachedTableLogs = tableData;
+                renderLogTableView(tableData, silent);
 
                 
                 // Helper to safely parse timestamp formats (ISO, YYYY-MM-DD, DD-MM-YYYY, HH:MM:SS)

@@ -23,7 +23,7 @@
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800;900&display=swap"
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="/static/style.css?v=20261215b">
+    <link rel="stylesheet" href="/static/style.css?v=20261215c">
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -944,28 +944,19 @@
                 <div class="table-wrap">
                     <div class="table-head-row">
                         <span><i data-lucide="clipboard-list"></i> Riwayat Log Data Sensor</span>
-                        <button class="refresh-btn" onclick="fetchAndPopulateLogs()"><i data-lucide="refresh-cw"></i>
-                            Refresh</button>
+                        <div class="log-head-controls">
+                            <div class="log-segmented-tabs" role="tablist" aria-label="Kategori Log Sensor">
+                                <button type="button" class="log-tab-btn active" data-log-tab="env" onclick="switchLogView('env')">Lingkungan</button>
+                                <button type="button" class="log-tab-btn" data-log-tab="soil" onclick="switchLogView('soil')">Tanah (Meja 1-3)</button>
+                                <button type="button" class="log-tab-btn" data-log-tab="actuator" onclick="switchLogView('actuator')">Aktuator</button>
+                            </div>
+                            <button class="refresh-btn" onclick="fetchAndPopulateLogs()"><i data-lucide="refresh-cw"></i> Refresh</button>
+                        </div>
                     </div>
+                    <div class="log-summary-strip" id="logSummaryStrip"></div>
                     <div class="table-scroll">
                         <table id="logsTable">
-                            <thead>
-                                <tr>
-                                    <th>Waktu</th>
-                                    <th>T. Udara</th>
-                                    <th>H. Udara</th>
-                                    <th>Lux</th>
-                                    <th>TDS</th>
-                                    <th>M1 (H)</th>
-                                    <th>M2 (H)</th>
-                                    <th>M3 (H)</th>
-                                    <th>Mode</th>
-                                    <th>Kipas</th>
-                                    <th>P. Air</th>
-                                    <th>Pupuk</th>
-                                    <th>Mist</th>
-                                </tr>
-                            </thead>
+                            <thead id="logsTableHead"></thead>
                             <tbody id="logsTableBody"></tbody>
                         </table>
                     </div>
@@ -1010,7 +1001,7 @@
     </div>
 
     <!-- â•â•â•â•â•â•â•â•â•â•â• JAVASCRIPT â•â•â•â•â•â•â•â•â•â•â• -->
-    <script src="/static/app.js?v=20261215b"></script>
+    <script src="/static/app.js?v=20261215c"></script>
 
     <!-- MODAL DETAIL SENSOR PERMEJA -->
     <div class="soil-modal-overlay" id="soilDetailModal" role="dialog" aria-modal="true" aria-labelledby="soilModalTitle">
