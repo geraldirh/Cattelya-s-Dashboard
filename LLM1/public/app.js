@@ -1,6 +1,8 @@
 /* â”€â”€ State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
         let chatAttachedImageBase64 = null;
         let logsChart = null;
+        let telemetryEventSource = null;
+        let sseConnected = false;
         let lastLogsFetchAt = 0;
         let actuatorMode = 'unknown';
 
@@ -1262,10 +1264,11 @@
             setMetricText('vM3Humid', 75, '%');
             updateGauge('cM3pH', 'vM3pH', 6.7, 0, 14, '');
 
-            // Polling telemetry real-time (hemat request saat tab browser disembunyikan)
+            // Real-time SSE push dengan fallback polling saat SSE terputus
             fetchRealTimeTelemetry();
+            initTelemetrySSE();
             setInterval(() => {
-                if (document.visibilityState === 'visible') {
+                if (document.visibilityState === 'visible' && !sseConnected) {
                     fetchRealTimeTelemetry();
                 }
             }, 15000);
@@ -1286,7 +1289,9 @@
 
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') {
-                    fetchRealTimeTelemetry();
+                    if (!sseConnected) {
+                        fetchRealTimeTelemetry();
+                    }
                     if (isLoggerTabActive() && (Date.now() - lastLogsFetchAt) >= 60000) {
                         fetchAndPopulateLogs(true);
                     }
@@ -1322,11 +1327,8 @@
             }
         }
 
-        async function fetchRealTimeTelemetry() {
-            try {
-                const res = await fetch('/latest-telemetry');
-                if (res.ok) {
-                    const data = await res.json();
+        function applyTelemetryData(data) {
+            if (!data) return;
 
                     // Cek status koneksi PLC (online jika menerima MQTT dalam 5 menit terakhir / 300 detik)
                     const nowSec = Date.now() / 1000;
@@ -1437,10 +1439,40 @@
                             document.querySelectorAll('.actuator-switch').forEach(sw => sw.disabled = acts.mode === 'auto');
                         }
                     }
+        }
+
+        async function fetchRealTimeTelemetry() {
+            try {
+                const res = await fetch('/latest-telemetry');
+                if (res.ok) {
+                    const data = await res.json();
+                    applyTelemetryData(data);
                 }
             } catch (e) {
                 console.error("Gagal mengambil telemetry real-time", e);
             }
+        }
+
+        function initTelemetrySSE() {
+            if (typeof EventSource === 'undefined') return;
+            if (telemetryEventSource) {
+                telemetryEventSource.close();
+            }
+            telemetryEventSource = new EventSource('/telemetry-stream');
+            telemetryEventSource.onopen = () => {
+                sseConnected = true;
+            };
+            telemetryEventSource.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    applyTelemetryData(data);
+                } catch (e) {
+                    console.error("Gagal mem-parse data SSE telemetry:", e);
+                }
+            };
+            telemetryEventSource.onerror = () => {
+                sseConnected = false;
+            };
         }
 
         /* â”€â”€â”€ MAC DOCK MAGNIFICATION LOGIC â”€â”€â”€ */

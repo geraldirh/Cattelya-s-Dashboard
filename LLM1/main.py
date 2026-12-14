@@ -5,8 +5,8 @@ import time
 import base64
 import asyncio
 from typing import Optional
-from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks, Request
+from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -181,6 +181,7 @@ soil_sensor_health = {
 }
 first_meja_mqtt_ts = 0.0
 active_sensor_alerts: dict[str, float] = {}
+telemetry_version = 0
 
 def is_valid_soil_channel(ch_name: str, val) -> bool:
     if val is None:
@@ -450,11 +451,13 @@ def on_mqtt_message(client, userdata, msg):
     global latest_telemetry
     global latest_setpoints
     global latest_actuators
+    global telemetry_version
     try:
         topic = msg.topic
         payload = json.loads(msg.payload.decode())
         print(f"MQTT Message received on {topic}: {payload}")
         latest_telemetry["last_update"] = time.time()
+        telemetry_version += 1
         
         if topic == TOPIC_TELEMETRY:
             if "suhu" in payload: latest_telemetry["air_temperature"] = float(payload["suhu"])
@@ -1875,10 +1878,12 @@ async def control_actuator(req: ControlRequest, background_tasks: BackgroundTask
             topic = f"inianggrek/control/{req.device}"
             payload = json.dumps({"status": req.state})
 
+        global telemetry_version
         result = mqtt_client_instance.publish(topic, payload)
         if result.rc != mqtt.MQTT_ERR_SUCCESS:
             raise HTTPException(status_code=500, detail=f"MQTT Publish failed with return code {result.rc} (Disconnected?)")
 
+        telemetry_version += 1
         return {"status": "success", "message": f"Command sent to {topic}", "payload": payload}
     except HTTPException as he:
         raise he
@@ -1886,8 +1891,7 @@ async def control_actuator(req: ControlRequest, background_tasks: BackgroundTask
         raise HTTPException(status_code=500, detail=f"Failed to send MQTT command: {str(e)}")
 
 # Endpoint untuk mengambil data sensor terbaru dari MQTT
-@app.get("/latest-telemetry")
-async def get_latest_telemetry():
+def _build_telemetry_payload() -> dict:
     now = time.time()
     response = latest_telemetry.copy()
     for m_idx, m_key in enumerate(("meja1", "meja2", "meja3")):
@@ -1899,6 +1903,39 @@ async def get_latest_telemetry():
     last_upd = latest_telemetry.get("last_update", 0)
     response["plc_online"] = (last_upd > 0) and ((now - last_upd) < SENSOR_TTL_SECONDS)
     return response
+
+@app.get("/latest-telemetry")
+async def get_latest_telemetry():
+    return _build_telemetry_payload()
+
+@app.get("/telemetry-stream")
+async def telemetry_stream(request: Request):
+    async def event_generator():
+        last_ver = -1
+        last_hb = 0.0
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                now = time.time()
+                if telemetry_version != last_ver or (now - last_hb) >= 15.0:
+                    last_ver = telemetry_version
+                    last_hb = now
+                    data_json = json.dumps(_build_telemetry_payload())
+                    yield f"data: {data_json}\n\n"
+                await asyncio.sleep(0.5)
+        except asyncio.CancelledError:
+            return
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 @app.post("/publish-thresholds")
 async def publish_thresholds(req: dict):
