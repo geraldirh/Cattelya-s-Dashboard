@@ -382,6 +382,14 @@ def process_minute_telemetry():
             if prev_valid is not None:
                 print(f"[SENSOR FALLBACK] Data '{k}' 0/error/spike. Menggunakan data 1 menit sebelumnya: {prev_valid}")
                 aggregated[k] = prev_valid
+            elif k == "lux":
+                import datetime as dt
+                wib_hour = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=7)).hour
+                if wib_hour >= 18 or wib_hour < 6:
+                    last_valid_telemetry["lux"] = 0
+                    aggregated[k] = 0
+                else:
+                    aggregated[k] = None
             else:
                 aggregated[k] = None
 
@@ -466,10 +474,10 @@ def on_mqtt_message(client, userdata, msg):
                 latest_telemetry["air_humidity"] = float(payload["kelembapan"])
                 mqtt_received_keys.add("air_humidity")
             if "lux" in payload:
-                latest_telemetry["lux"] = float(payload["lux"])
+                latest_telemetry["lux"] = max(0.0, float(payload["lux"]))
                 mqtt_received_keys.add("lux")
             elif "solar" in payload:
-                latest_telemetry["lux"] = float(payload["solar"])
+                latest_telemetry["lux"] = max(0.0, float(payload["solar"]))
                 mqtt_received_keys.add("lux")
             if "tds" in payload:
                 latest_telemetry["tds"] = round(float(payload["tds"]) / 10.0, 1)
@@ -487,7 +495,7 @@ def on_mqtt_message(client, userdata, msg):
             
         elif topic == TOPIC_PYRA:
             if "Pyrano" in payload:
-                latest_telemetry["lux"] = float(payload["Pyrano"])
+                latest_telemetry["lux"] = max(0.0, float(payload["Pyrano"]))
                 mqtt_received_keys.add("lux")
             record_telemetry_snapshot()
             

@@ -3267,3 +3267,139 @@ body::before {
         -webkit-backdrop-filter: blur(10px) !important;
     }
 }
+
+/* === DATA LOGGER TABLE POLISH === */
+.table-wrap {
+    background: rgba(255, 255, 255, 0.94) !important;
+    padding: 0 !important;
+    overflow: hidden;
+}
+:root.dark-theme .table-wrap {
+    background: rgba(15, 23, 42, 0.92) !important;
+}
+.table-head-row {
+    padding: 16px 22px;
+    border-bottom: 1.5px solid rgba(203, 213, 225, 0.7);
+}
+.table-scroll {
+    max-height: 460px;
+    overflow: auto;
+}
+#logsTable {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+}
+#logsTable thead th {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 11px 12px;
+    border-bottom: 1.5px solid #cbd5e1 !important;
+    white-space: nowrap;
+    text-align: center;
+}
+#logsTable thead th:first-child,
+#logsTable tbody td:first-child {
+    text-align: left;
+    padding-left: 20px;
+}
+#logsTable tbody td {
+    padding: 9px 12px;
+    text-align: center;
+    white-space: nowrap;
+    color: #0f172a;
+    border-bottom: 1px solid #e2e8f0;
+    font-weight: 500;
+}
+#logsTable tbody tr:nth-child(even) {
+    background: rgba(248, 250, 252, 0.85);
+}
+#logsTable tbody tr:hover {
+    background: rgba(236, 253, 245, 0.85) !important;
+}
+#logsTable th:nth-child(6),
+#logsTable td:nth-child(6),
+#logsTable th:nth-child(9),
+#logsTable td:nth-child(9),
+#logsTable td.col-group-start {
+    border-left: 1.5px solid #e2e8f0;
+}
+.log-time-cell {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+}
+.log-clock {
+    font-weight: 700;
+    color: #0f172a;
+}
+.log-date {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+}
+.log-null {
+    color: #94a3b8;
+    font-weight: 500;
+}
+.log-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+.log-badge.mode-manual { background: #dcfce7; color: #166534; }
+.log-badge.mode-auto { background: #e0f2fe; color: #075985; }
+.log-badge.act-off { background: #f1f5f9; color: #94a3b8; }
+.log-badge.act-on.act-fan { background: #dcfce7; color: #15803d; }
+.log-badge.act-on.act-water { background: #e0f2fe; color: #0369a1; }
+.log-badge.act-on.act-nutri { background: #f3e8ff; color: #7e22ce; }
+.log-badge.act-on.act-mist { background: #ccfbf1; color: #0f766e; }
+
+/* Dark Theme Data Logger Table */
+:root.dark-theme #logsTable thead th {
+    background: #0f172a !important;
+    color: #cbd5e1 !important;
+    border-bottom: 1.5px solid rgba(148, 163, 184, 0.28) !important;
+}
+:root.dark-theme #logsTable tbody td {
+    color: #f1f5f9 !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+}
+:root.dark-theme #logsTable tbody tr:nth-child(even) {
+    background: rgba(30, 41, 59, 0.5) !important;
+}
+:root.dark-theme #logsTable tbody tr:hover {
+    background: rgba(51, 65, 85, 0.65) !important;
+}
+:root.dark-theme #logsTable th:nth-child(6),
+:root.dark-theme #logsTable td:nth-child(6),
+:root.dark-theme #logsTable th:nth-child(9),
+:root.dark-theme #logsTable td:nth-child(9),
+:root.dark-theme #logsTable td.col-group-start {
+    border-left: 1.5px solid rgba(148, 163, 184, 0.18) !important;
+}
+:root.dark-theme .log-clock { color: #f8fafc !important; }
+:root.dark-theme .log-date { color: #94a3b8 !important; }
+:root.dark-theme .log-null { color: #64748b !important; }
+:root.dark-theme .log-badge.mode-manual { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+:root.dark-theme .log-badge.mode-auto { background: rgba(14, 165, 233, 0.2); color: #7dd3fc; }
+:root.dark-theme .log-badge.act-off { background: rgba(148, 163, 184, 0.14); color: #64748b; }
+:root.dark-theme .log-badge.act-on.act-fan { background: rgba(34, 197, 94, 0.22); color: #4ade80; }
+:root.dark-theme .log-badge.act-on.act-water { background: rgba(14, 165, 233, 0.22); color: #38bdf8; }
+:root.dark-theme .log-badge.act-on.act-nutri { background: rgba(168, 85, 247, 0.24); color: #d8b4fe; }
+:root.dark-theme .log-badge.act-on.act-mist { background: rgba(20, 184, 166, 0.22); color: #5eead4; }

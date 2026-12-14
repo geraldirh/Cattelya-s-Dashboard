@@ -585,36 +585,59 @@
                 const logs = data.logs;
                 const tableData = data.table_logs || [...logs].reverse();
                 tbody.innerHTML = '';
+                const fmtTimeCell = (ts) => {
+                    if (!ts) return '<span class="log-null">&mdash;</span>';
+                    const parts = String(ts).trim().split(' ');
+                    if (parts.length === 2 && parts[0].includes('-')) {
+                        const dp = parts[0].split('-');
+                        const shortDate = dp.length >= 2 ? `${dp[0]}/${dp[1]}` : parts[0];
+                        return `<div class="log-time-cell"><span class="log-clock">${parts[1]}</span><span class="log-date">${shortDate}</span></div>`;
+                    }
+                    return `<span class="log-clock">${ts}</span>`;
+                };
+                const fmtDec = (val, dec, suffix) => {
+                    if (val == null || val === '' || Number.isNaN(Number(val))) {
+                        return '<span class="log-null">&mdash;</span>';
+                    }
+                    return `${Number(val).toFixed(dec)}${suffix}`;
+                };
+                const fmtAct = (val, cls) => {
+                    if (val === 1) return `<span class="log-badge act-on ${cls}">ON</span>`;
+                    if (val === 0) return '<span class="log-badge act-off">OFF</span>';
+                    return '<span class="log-null">&mdash;</span>';
+                };
+
                 tableData.forEach((log, idx) => {
                     const tr = document.createElement('tr');
                     tr.style.opacity = 0;
                     tr.style.transform = 'translateY(10px)';
                     const actions = log.actions || {
-                        exhaust_fan: '-',
-                        penyiraman_air: '-',
-                        penyiraman_pupuk: '-',
-                        mist_ruangan: '-'
+                        exhaust_fan: null,
+                        penyiraman_air: null,
+                        penyiraman_pupuk: null,
+                        mist_ruangan: null
                     };
-                    const onColor = (v, c) => v === 1 ? `color:${c};font-weight:bold` : ''
-                    const modeStr = actions.mode === 'manual' ? '<span style="color:var(--primary);font-weight:bold">Manual</span>' : '<span style="color:var(--info);font-weight:bold">Auto</span>';
+                    const modeStr = actions.mode === 'manual'
+                        ? '<span class="log-badge mode-manual">Manual</span>'
+                        : '<span class="log-badge mode-auto">Auto</span>';
                     tr.innerHTML = `
-                <td><b>${log.timestamp || '-'}</b></td>
-                <td>${log.air_temperature != null ? log.air_temperature + '°C' : '-'}</td>
-                <td>${log.air_humidity != null ? log.air_humidity + '%' : '-'}</td>
-                <td>${log.lux != null ? log.lux + ' Lux' : '-'}</td>
-                <td>${log.tds != null ? log.tds + ' ppm' : '-'}</td>
-                <td>${log.meja1?.kelembapan != null ? log.meja1.kelembapan + '%' : '-'}</td>
-                <td>${log.meja2?.kelembapan != null ? log.meja2.kelembapan + '%' : '-'}</td>
-                <td>${log.meja3?.kelembapan != null ? log.meja3.kelembapan + '%' : '-'}</td>
-                <td>${modeStr}</td>
-                <td><span style="${onColor(actions.exhaust_fan, 'var(--primary)')}">${actions.exhaust_fan}</span></td>
-                <td><span style="${onColor(actions.penyiraman_air, 'var(--info)')}">${actions.penyiraman_air}</span></td>
-                <td><span style="${onColor(actions.penyiraman_pupuk, 'var(--accent)')}">${actions.penyiraman_pupuk}</span></td>
-                <td><span style="${onColor(actions.mist_ruangan, 'var(--info)')}">${actions.mist_ruangan}</span></td>`;
+                <td>${fmtTimeCell(log.timestamp)}</td>
+                <td>${fmtDec(log.air_temperature, 1, '&deg;C')}</td>
+                <td>${fmtDec(log.air_humidity, 1, '%')}</td>
+                <td>${fmtDec(log.lux, 0, ' Lux')}</td>
+                <td>${fmtDec(log.tds, 0, ' ppm')}</td>
+                <td class="col-group-start">${fmtDec(log.meja1?.kelembapan, 1, '%')}</td>
+                <td>${fmtDec(log.meja2?.kelembapan, 1, '%')}</td>
+                <td>${fmtDec(log.meja3?.kelembapan, 1, '%')}</td>
+                <td class="col-group-start">${modeStr}</td>
+                <td>${fmtAct(actions.exhaust_fan, 'act-fan')}</td>
+                <td>${fmtAct(actions.penyiraman_air, 'act-water')}</td>
+                <td>${fmtAct(actions.penyiraman_pupuk, 'act-nutri')}</td>
+                <td>${fmtAct(actions.mist_ruangan, 'act-mist')}</td>`;
                     tbody.appendChild(tr);
                     
                     if (!silent && typeof gsap !== 'undefined') {
-                        gsap.to(tr, { opacity: 1, y: 0, duration: 0.3, delay: idx * 0.05, ease: "power2.out" });
+                        gsap.to(tr, { opacity: 1, y: 0, duration: 0.25, delay: Math.min(idx * 0.015, 0.25), ease: "power2.out" });
                     } else {
                         tr.style.opacity = 1;
                         tr.style.transform = 'none';
@@ -1281,7 +1304,7 @@
                     // Lingkungan, Cahaya & Kualitas Toren Nutrisi
                     updateGauge('cAirTemp', 'vAirTemp', data.air_temperature, 15, 45, '°C');
                     updateGauge('cAirHumid', 'vAirHumid', data.air_humidity, 20, 100, '%');
-                    const luxVal = data.lux !== undefined ? data.lux : (data.solar || 4500);
+                    const luxVal = (data.lux !== undefined && data.lux !== null) ? Number(data.lux) : (data.solar != null ? Number(data.solar) : 0);
                     updateGauge('cLuxGauge', 'vLux', luxVal, 0, 10000, '');
                     updateGauge('cTDS', 'vTDS', data.tds || 210, 0, 600, '');
 
