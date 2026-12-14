@@ -28,7 +28,7 @@
             font-family: 'Inter', sans-serif;
             color: var(--text-dark);
             min-height: 100vh;
-            background: url('/static/greenhouse_bg.png?v=2') center center / cover no-repeat fixed;
+            background: url('/static/greenhouse_bg.webp?v=3') center center / cover no-repeat fixed;
             background-color: #0f172a;
             /* Fallback */
             padding: 0;

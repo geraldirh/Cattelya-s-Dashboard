@@ -1,70 +1,70 @@
-# 🌸 OrchiCare AI - Smart Orchid Greenhouse
+# OrchiCare AI - Smart Orchid Greenhouse
 
-Sistem monitoring cerdas untuk greenhouse anggrek terintegrasi dengan Google Gemini AI dan MQTT IoT.
+Backend FastAPI dan dashboard web terintegrasi untuk pemantauan, otomatisasi, logging database, notifikasi Telegram, serta konsultasi AI greenhouse anggrek.
 
-## 📋 Persyaratan Sistem
-- Python 3.10 atau versi lebih baru
-- Sistem Operasi Windows (Panduan di bawah disesuaikan untuk Windows)
-- Koneksi Internet (untuk akses API Gemini dan Cloud MQTT)
+## Tumpukan Teknologi
 
-## ⚙️ Langkah Instalasi & Konfigurasi
+- **Backend**: Python 3.11+, FastAPI, Uvicorn
+- **AI Engine**: Google Gemini (`gemini-3.5-flash-lite` via `google-generativeai`)
+- **IoT Messaging**: `paho-mqtt` v2 (TLS port `8883`) + Server-Sent Events (`/telemetry-stream`)
+- **Database**: Supabase (`sensor_logs`, `actuator_logs`, `chat_logs`)
+- **Alerting**: Telegram Bot API (`send_telegram_alert` untuk TDS rendah, PLC offline, dan gangguan `SOIL 1-12`)
+- **Frontend**: HTML5, Vanilla CSS3, Vanilla JS, ApexCharts, Lucide Icons, SweetAlert2
 
-### 1. Buka Terminal / Command Prompt
-Buka folder proyek ini di terminal pilihan Anda (seperti Command Prompt, PowerShell, atau Terminal di Visual Studio Code). Pastikan jalur kerja Anda sudah berada di direktori proyek ini (misalnya `D:\Tugas\TA BRIN\LLM1`).
+## Instalasi Lokal (Windows)
 
-### 2. Buat Virtual Environment
-Virtual Environment (`env`) digunakan untuk mengisolasi instalasi pustaka khusus untuk proyek ini. Jalankan perintah berikut:
-```bash
-python -m venv env
-```
+1. Masuk ke direktori proyek:
+   ```powershell
+   cd "d:\Tugas\TA BRIN\LLM1"
+   ```
+2. Buat dan aktifkan virtual environment:
+   ```powershell
+   python -m venv env
+   .\env\Scripts\pip install -r requirements.txt
+   ```
+3. Buat file `.env` di dalam `LLM1/`:
+   ```env
+   # Gemini AI
+   GEMINI_API_KEY="MASUKKAN_GEMINI_API_KEY"
 
-### 3. Instal Pustaka / Dependensi
-Gunakan `pip` yang ada di dalam folder `env` untuk menginstal seluruh pustaka pendukung secara otomatis dari file `requirements.txt`:
-```bash
-.\env\Scripts\pip install -r requirements.txt
-```
+   # Supabase
+   SUPABASE_URL="https://PROJECT_ID.supabase.co"
+   SUPABASE_KEY="MASUKKAN_SUPABASE_KEY"
 
-### 4. Konfigurasi Kredensial di `.env`
-Sistem membutuhkan kunci API (API Key) dan server MQTT untuk bekerja. Pastikan ada file bernama `.env` di dalam folder proyek Anda, lalu isi dengan format seperti ini:
-```env
-# Gemini AI Configuration
-GEMINI_API_KEY="MASUKKAN_API_KEY_ANDA_DISINI"
+   # MQTT Broker
+   MQTT_HOST="MASUKKAN_HOST_MQTT"
+   MQTT_PORT=8883
+   MQTT_USERNAME="MASUKKAN_USERNAME"
+   MQTT_PASSWORD="MASUKKAN_PASSWORD"
 
-# MQTT Broker Configuration (contoh pakai HiveMQ)
-MQTT_HOST="MASUKKAN_HOST_MQTT_ANDA"
-MQTT_PORT=8883
-MQTT_USERNAME="MASUKKAN_USER_MQTT_ANDA"
-MQTT_PASSWORD="MASUKKAN_PASSWORD_MQTT_ANDA"
-```
-*(Ganti isian di atas sesuai dengan pengaturan akun Anda)*
+   # Telegram Alert (Opsional)
+   TELEGRAM_BOT_TOKEN="MASUKKAN_BOT_TOKEN"
+   TELEGRAM_CHAT_ID="MASUKKAN_CHAT_ID"
 
----
+   # Render Keep-Alive (Opsional saat deploy)
+   RENDER_EXTERNAL_URL="https://nama-service.onrender.com"
+   ```
+4. Jalankan server lokal:
+   ```powershell
+   .\env\Scripts\uvicorn main:app --reload
+   ```
+5. Buka dashboard di browser pada `http://127.0.0.1:8000`.
 
-## 🚀 Cara Menjalankan Aplikasi
+## Peta Topik MQTT Utama
 
-Agar aplikasi berjalan lancar dan tidak muncul pesan *`ModuleNotFoundError`*, jalankan program menggunakan `uvicorn` yang berada di dalam folder `env` Anda.
+| Topik Default | Fungsi | Payload Utama |
+|---|---|---|
+| `inianggrek/thpr` | Suhu & kelembapan udara | `thp_suhu`, `thp_hum` (skala x10) |
+| `inianggrek/pyra` | Intensitas cahaya | `Pyrano` (Lux) |
+| `inianggrek/tds` | Kualitas nutrisi toren | `TDS` (skala x10 -> ppm) |
+| `inianggrek/soil` | Ringkasan per meja (`Meja 1-3`) | `m1_suhu`, `m1_kelembapan`, `m1_pH`, `m2_*`, `m3_*` |
+| `inianggrek/meja1` | Detail probe Meja 1 (`SOIL 1-4`) | `Suhu1..4`, `Kelembapan1..4`, `pH1..4` (skala x10) |
+| `inianggrek/meja2` | Detail probe Meja 2 (`SOIL 5-8`) | `Suhu5..8`, `Kelembapan5..8`, `pH5..8` (skala x10) |
+| `inianggrek/meja3` | Detail probe Meja 3 (`SOIL 9-12`) | `Suhu9..12`, `Kelembapan9..12`, `pH9..12` (skala x10) |
+| `inianggrek/control/*` | Perintah aktuator & mode | `Mode`, `Spray`, `Murni`, `Nutrisi`, `Fan` |
+| `inianggrek/sp/*` | Setpoint sensor, nutrisi, durasi | JSON parameter setpoint PLC |
 
-Ketikkan dan jalankan perintah ini di Terminal:
-```bash
-.\env\Scripts\uvicorn main:app --reload
-```
+## Catatan Deployment (Render)
 
-Tunggu beberapa detik. Jika server sukses menyala, Anda akan melihat pesan seperti ini di terminal:
-```text
-INFO:     Will watch for changes in these directories: ...
-INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-```
-
----
-
-## 🌐 Cara Membuka Dashboard Web
-1. Buka peramban (browser) web kesayangan Anda seperti Chrome, Edge, atau Safari.
-2. Ketik alamat berikut di URL bar: **[http://127.0.0.1:8000](http://127.0.0.1:8000)**
-3. Tekan Enter, dan halaman **OrchidCare — Smart Orchid Greenhouse** akan langsung menyambut Anda!
-
----
-
-## 🛑 Cara Mematikan Server
-Jika Anda sudah selesai menggunakan aplikasi dan ingin mematikan server lokal, cukup kembali ke jendela Terminal, lalu tekan kombinasi *keyboard*:
-**`CTRL + C`**
-Pekerjaan *background* akan segera dimatikan.
+- Pastikan memilih region **Oregon (US West)** atau **Ohio (US East)** di Render agar IP outbound server didukung penuh oleh Google Gemini API (menghindari error `400 User location is not supported for the API use`).
+- Seluruh variabel pada `.env` wajib ditambahkan pada menu **Environment Variables** di Render.

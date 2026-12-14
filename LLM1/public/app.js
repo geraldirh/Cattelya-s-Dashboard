@@ -67,23 +67,6 @@
         }
 
 
-        /* â”€â”€ Gauge Renderer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-        function drawGauge(gId, vId, val, min, max, unit) {
-            const pct = Math.min(Math.max((val - min) / (max - min), 0), 1);
-            const arc = document.getElementById(gId);
-            if (arc) arc.style.strokeDasharray = `${pct * 179} 239`;
-            const el = document.getElementById(vId);
-            if (el) el.innerText = val + unit;
-        }
-
-        function drawNPK(n, p, k) {
-            document.getElementById('bN').style.width = Math.min(n / 300 * 100, 100) + '%';
-            document.getElementById('bP').style.width = Math.min(p / 100 * 100, 100) + '%';
-            document.getElementById('bK').style.width = Math.min(k / 300 * 100, 100) + '%';
-            document.getElementById('dN').innerText = n + ' mg/kg';
-            document.getElementById('dP').innerText = p + ' mg/kg';
-            document.getElementById('dK').innerText = k + ' mg/kg';
-        }
 
         /* â”€â”€ Actuator Mode â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
         async function setActuatorMode(mode) {
@@ -550,37 +533,12 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || 'Error');
 
-                // Update UI manually immediately (will also be polled by fetchRealTimeTelemetry later)
+                // Update UI manually immediately (will also be synced by SSE/polling)
                 updateGauge('cAirTemp', 'vAirTemp', vals.air_temperature, 15, 45, '°C');
                 updateGauge('cAirHumid', 'vAirHumid', vals.air_humidity, 20, 100, '%');
-                let iklimStatEl = document.getElementById('iklimStatusText');
-                if (iklimStatEl) {
-                    if (vals.air_temperature >= 20 && vals.air_temperature <= 30 && vals.air_humidity >= 50 && vals.air_humidity <= 85) {
-                        iklimStatEl.innerText = 'Optimal';
-                    } else if (vals.air_temperature > 30) {
-                        iklimStatEl.innerText = 'Terlalu Panas';
-                    } else {
-                        iklimStatEl.innerText = 'Tidak Ideal';
-                    }
-                }
                 updateGauge('cTDS', 'vTDS', vals.tds, 0, 600, '');
-                if (document.getElementById('tdsStatusText')) document.getElementById('tdsStatusText').innerText = vals.tds < 100 ? 'Rendah' : (vals.tds > 400 ? 'Tinggi' : 'Optimal');
-
-
                 updateGauge('cLuxGauge', 'vLux', vals.lux, 0, 10000, '');
-                if (document.getElementById('luxStatusText')) document.getElementById('luxStatusText').innerText = vals.lux < 2000 ? 'Redup' : (vals.lux > 8000 ? 'Terik' : 'Optimal');
-
-                setMetricText('vM1Suhu', vals.meja1.suhu, '°C');
-                setMetricText('vM1Humid', vals.meja1.kelembapan, '%');
-                updateGauge('cM1pH', 'vM1pH', vals.meja1.ph, 0, 14, '');
-
-                setMetricText('vM2Suhu', vals.meja2.suhu, '°C');
-                setMetricText('vM2Humid', vals.meja2.kelembapan, '%');
-                updateGauge('cM2pH', 'vM2pH', vals.meja2.ph, 0, 14, '');
-
-                setMetricText('vM3Suhu', vals.meja3.suhu, '°C');
-                setMetricText('vM3Humid', vals.meja3.kelembapan, '%');
-                updateGauge('cM3pH', 'vM3pH', vals.meja3.ph, 0, 14, '');
+                if (typeof updateSoilCardsFromTelemetry === "function") updateSoilCardsFromTelemetry(vals);
 
                 // AI summary
                 document.getElementById('resAir').innerText = data.status_udara || 'â€”';
@@ -1237,21 +1195,6 @@
 
             updateGauge('cTDS', 'vTDS', 210, 0, 600, '');
 
-            // Default Meja 1 (Suhu & Moisture text, pH gauge)
-            setMetricText('vM1Suhu', 23.5, '°C');
-            setMetricText('vM1Humid', 71, '%');
-            updateGauge('cM1pH', 'vM1pH', 6.5, 0, 14, '');
-
-            // Default Meja 2
-            setMetricText('vM2Suhu', 23.8, '°C');
-            setMetricText('vM2Humid', 68, '%');
-            updateGauge('cM2pH', 'vM2pH', 6.2, 0, 14, '');
-
-            // Default Meja 3
-            setMetricText('vM3Suhu', 24.1, '°C');
-            setMetricText('vM3Humid', 75, '%');
-            updateGauge('cM3pH', 'vM3pH', 6.7, 0, 14, '');
-
             // Real-time SSE push dengan fallback polling saat SSE terputus
             fetchRealTimeTelemetry();
             initTelemetrySSE();
@@ -1335,49 +1278,12 @@
                         }
                     }
 
-                    // Lingkungan
+                    // Lingkungan, Cahaya & Kualitas Toren Nutrisi
                     updateGauge('cAirTemp', 'vAirTemp', data.air_temperature, 15, 45, '°C');
                     updateGauge('cAirHumid', 'vAirHumid', data.air_humidity, 20, 100, '%');
-                    let iklimStat = document.getElementById('iklimStatusText');
-                    if (iklimStat) {
-                        if (data.air_temperature >= 20 && data.air_temperature <= 30 && data.air_humidity >= 50 && data.air_humidity <= 85) {
-                            iklimStat.innerText = 'Optimal';
-                        } else if (data.air_temperature > 30) {
-                            iklimStat.innerText = 'Terlalu Panas';
-                        } else {
-                            iklimStat.innerText = 'Tidak Ideal';
-                        }
-                    }
                     const luxVal = data.lux !== undefined ? data.lux : (data.solar || 4500);
-
                     updateGauge('cLuxGauge', 'vLux', luxVal, 0, 10000, '');
-                    if (document.getElementById('luxStatusText')) document.getElementById('luxStatusText').innerText = luxVal < 2000 ? 'Redup' : (luxVal > 8000 ? 'Terik' : 'Optimal');
-
-                    // Air
                     updateGauge('cTDS', 'vTDS', data.tds || 210, 0, 600, '');
-                    let tdsVal = data.tds || 210;
-                    if (document.getElementById('tdsStatusText')) document.getElementById('tdsStatusText').innerText = tdsVal < 100 ? 'Rendah' : (tdsVal > 400 ? 'Tinggi' : 'Optimal');
-
-                    // Meja 1
-                    if (data.meja1) {
-                        setMetricText('vM1Suhu', data.meja1.suhu, '°C');
-                        setMetricText('vM1Humid', data.meja1.kelembapan, '%');
-                        updateGauge('cM1pH', 'vM1pH', data.meja1.ph, 0, 14, '');
-                    }
-
-                    // Meja 2
-                    if (data.meja2) {
-                        setMetricText('vM2Suhu', data.meja2.suhu, '°C');
-                        setMetricText('vM2Humid', data.meja2.kelembapan, '%');
-                        updateGauge('cM2pH', 'vM2pH', data.meja2.ph, 0, 14, '');
-                    }
-
-                    // Meja 3
-                    if (data.meja3) {
-                        setMetricText('vM3Suhu', data.meja3.suhu, '°C');
-                        setMetricText('vM3Humid', data.meja3.kelembapan, '%');
-                        updateGauge('cM3pH', 'vM3pH', data.meja3.ph, 0, 14, '');
-                    }
 
                     if (typeof updateSoilCardsFromTelemetry === "function") updateSoilCardsFromTelemetry(data);
 

@@ -15,7 +15,7 @@ Dokter Anggrek AI berfungsi sebagai asisten cerdas botani dan pengendali greenho
 
 2. **Grounding Kondisi Real-Time Greenhouse**:
    - Mengetahui waktu lokal real-time (WIB).
-   - Membaca telemetri sensor saat ini secara langsung (Suhu Udara, RH, Lux, TDS, Suhu/Moisture/EC/pH tanah Meja 1-3) serta status on/off aktuator (Kipas, Pompa Air, Pompa Nutrisi, Mist).
+   - Membaca telemetri sensor saat ini secara langsung (Suhu Udara, RH, Lux, TDS, Suhu/Moisture/pH tanah Meja 1-3) serta status on/off aktuator (Kipas, Pompa Air, Pompa Nutrisi, Mist).
 
 3. **Function Calling / AI Agent Tools (Otomasi Terhubung)**:
    - **`set_greenhouse_thresholds`**: Mengubah nilai ambang batas (*setpoints*) logika kendali PLC melalui MQTT secara otomatis sesuai instruksi pengguna.
@@ -36,8 +36,8 @@ Dokter Anggrek AI berfungsi sebagai asisten cerdas botani dan pengendali greenho
 | **Tool: Setpoint via MQTT** | `main.py` | `set_greenhouse_thresholds()` (baris ~1113-1140) |
 | **Tool: Statistik & Konsumsi DB** | `main.py` | `query_database_stats()` (baris ~1142-1319) |
 | **Tool: Prakiraan Cuaca Satelit** | `main.py` | `get_weather_forecast()` (baris ~1320-1352) |
-| **Diagnosa Foto Daun Mandiri** | `main.py` | `diagnose_orchid()` (Endpoint `/analyze-leaves`, baris ~699-740) |
-| **Analisis Klimatologi JSON** | `main.py` | `analyze_greenhouse()` (Endpoint `/analyze-greenhouse`, baris ~858-958) |
+| **Diagnosa Foto Daun Mandiri** | `main.py` | `diagnose_orchid()` (Endpoint `/diagnose`, baris ~699-740) |
+| **Analisis Klimatologi JSON** | `main.py` | `analyze_greenhouse()` (Endpoint `/analyze-metrics`, baris ~858-958) |
 | **Frontend Chat UI & Typewriter** | `public/app.js` | `sendChatMessage()`, `appendBubble()`, `resetChat()` (baris ~330-464) |
 | **Frontend Chat Structure & HTML**| `public/index.html`| Section Tab Dokter Anggrek AI (baris ~90-170) |
 
@@ -75,7 +75,7 @@ Jika pengguna melampirkan foto tanpa menyertakan pertanyaan tertulis, sistem sec
 
 ---
 
-### 3.2. Diagnosa Foto Daun (`/analyze-leaves`)
+### 3.2. Diagnosa Foto Daun (`/diagnose`)
 - **File**: `main.py` (baris ~720-729)
 - **Model**: `gemini-3.5-flash-lite`
 
@@ -94,7 +94,7 @@ Gunakan bahasa Indonesia yang jelas, sopan, dan terstruktur dengan baik (gunakan
 
 ---
 
-### 3.3. Analisis Klimatologi & Kontrol Otomatis (`/analyze-greenhouse`)
+### 3.3. Analisis Klimatologi & Kontrol Otomatis (`/analyze-metrics`)
 - **File**: `main.py` (baris ~870-919)
 - **Model**: `gemini-3.5-flash-lite`
 - **Output Format**: JSON murni (`response_mime_type: "application/json"`)
@@ -108,23 +108,23 @@ prompt = (
     f"- Kelembapan Udara: {metrics.air_humidity}%\n"
     f"- Intensitas Cahaya (Lux): {metrics.lux} Lux\n"
     f"- TDS Air Penyiraman: {metrics.tds} ppm\n"
-    f"- Meja 1 (Tanah): Suhu {metrics.meja1.suhu}°C, Moisture {metrics.meja1.kelembapan}%, EC {metrics.meja1.ec}, pH {metrics.meja1.ph}\n"
-    f"- Meja 2 (Tanah): Suhu {metrics.meja2.suhu}°C, Moisture {metrics.meja2.kelembapan}%, EC {metrics.meja2.ec}, pH {metrics.meja2.ph}\n"
-    f"- Meja 3 (Tanah): Suhu {metrics.meja3.suhu}°C, Moisture {metrics.meja3.kelembapan}%, EC {metrics.meja3.ec}, pH {metrics.meja3.ph}\n\n"
+    f"- Meja 1 (Tanah): Suhu {metrics.meja1.suhu}°C, Moisture {metrics.meja1.kelembapan}%, pH {metrics.meja1.ph}\n"
+    f"- Meja 2 (Tanah): Suhu {metrics.meja2.suhu}°C, Moisture {metrics.meja2.kelembapan}%, pH {metrics.meja2.ph}\n"
+    f"- Meja 3 (Tanah): Suhu {metrics.meja3.suhu}°C, Moisture {metrics.meja3.kelembapan}%, pH {metrics.meja3.ph}\n\n"
     f"Aturan Kondisi Optimal Anggrek:\n"
     f"1. Iklim Udara: Suhu udara optimal ~25°C. Jika suhu > 27°C, nyalakan Kipas Exhaust (1).\n"
     f"2. Kelembapan Tanah (Moisture): Optimal 60% - 80%.\n"
-    f"3. EC Tanah (Nutrisi): Optimal 1.0 - 1.5 mS/cm. pH Tanah: Optimal 5.5 - 6.5.\n"
+    f"3. pH Tanah: Optimal 5.5 - 6.5.\n"
     f"4. Kualitas Air (TDS): Optimal 150-300 ppm. Jika >400 ppm (terlalu pekat); jika <100 ppm (kurang nutrisi).\n"
     f"5. Cahaya (Lux): Optimal 2000-5000 Lux.\n"
     f"6. Sistem Otomasi Aktuator:\n"
     f"   - exhaust_fan (Kipas Sirkulasi Udara): 1 jika suhu > 27°C, selain itu 0.\n"
     f"   - penyiraman_air (Pompa Siram Air): 1 jika Moisture tanah < 60%, selain itu 0.\n"
-    f"   - penyiraman_pupuk (Pompa Nutrisi): 1 jika TDS Air < 100 ppm ATAU EC Meja rata-rata < 1.0, selain itu 0.\n"
+    f"   - penyiraman_pupuk (Pompa Nutrisi): 1 jika TDS Air < 100 ppm, selain itu 0.\n"
     f"   - mist_ruangan (Pelembap Ruangan): 1 jika Kelembapan Udara < 70% ATAU Suhu Udara > 29°C, selain itu 0.\n\n"
     f"Tugas Anda:\n"
     f"1. Analisis kondisi suhu & kelembapan udara secara singkat.\n"
-    f"2. Analisis kondisi tanah (suhu, moisture, EC, pH) pada ketiga meja secara singkat.\n"
+    f"2. Analisis kondisi tanah (suhu, moisture, pH) pada ketiga meja secara singkat.\n"
     f"3. Analisis nilai TDS dan ketersediaan air (Water Level).\n"
     f"4. Analisis intensitas cahaya (Lux) secara singkat.\n"
     f"5. Berikan rekomendasi perawatan tanaman anggrek yang sesuai secara terpadu.\n"
