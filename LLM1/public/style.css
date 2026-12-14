@@ -3533,3 +3533,135 @@ body::before {
 :root.dark-theme .log-soil-sub {
     color: #94a3b8;
 }
+
+/* === DATA LOGGER LAYOUT & ALIGNMENT POLISH === */
+.table-head-row {
+    display: grid !important;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 24px !important;
+}
+.log-head-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-self: start;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: #0f172a;
+}
+:root.dark-theme .log-head-title {
+    color: #f8fafc;
+}
+.log-segmented-tabs {
+    justify-self: center;
+    padding: 4px;
+}
+.log-tab-btn {
+    padding: 6px 16px;
+    font-size: 12.5px;
+}
+.table-head-row .refresh-btn {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 10px;
+}
+:root.dark-theme .table-head-row .refresh-btn {
+    border-color: rgba(148, 163, 184, 0.3);
+    color: #e2e8f0;
+}
+
+.log-summary-strip {
+    padding: 16px 24px;
+    gap: 12px;
+}
+.log-kpi-card {
+    align-items: center;
+    text-align: center;
+    padding: 13px 16px;
+    gap: 4px;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.log-kpi-val {
+    font-size: 19px;
+    line-height: 1.2;
+}
+
+@media (min-width: 769px) {
+    #logsTable {
+        table-layout: fixed;
+    }
+    #logsTable thead th:first-child,
+    #logsTable tbody td:first-child {
+        width: 175px;
+    }
+}
+#logsTable thead th {
+    padding: 13px 16px;
+}
+#logsTable tbody td {
+    padding: 12px 16px;
+    vertical-align: middle;
+}
+#logsTable thead th:first-child,
+#logsTable tbody td:first-child {
+    padding-left: 24px;
+}
+#logsTable thead th:last-child,
+#logsTable tbody td:last-child {
+    padding-right: 24px;
+}
+#logsTable tbody tr:hover td {
+    background: transparent !important;
+}
+
+.log-time-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.log-date {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(148, 163, 184, 0.14);
+    font-size: 10.5px;
+}
+:root.dark-theme .log-date {
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1 !important;
+}
+
+@media (max-width: 768px) {
+    .table-head-row {
+        display: flex !important;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px 16px !important;
+    }
+    .log-segmented-tabs {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .log-tab-btn {
+        text-align: center;
+        padding: 7px 8px;
+        font-size: 11.5px;
+    }
+    .table-head-row .refresh-btn {
+        align-self: flex-end;
+    }
+    .log-summary-strip {
+        grid-template-columns: repeat(2, 1fr);
+        padding: 12px 16px;
+    }
+    #logsTable {
+        table-layout: auto;
+    }
+}
