@@ -151,10 +151,67 @@ latest_telemetry = {
     "tds": 210,
     "solar": 150,
     "rssi": 0,
-    "meja1": {"suhu": 23.5, "kelembapan": 71, "ph": 6.5, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": 23.5, "moisture": 71.0, "ph": 6.5, "timestamp": 0, "online": False} for i in range(1, 5)]},
-    "meja2": {"suhu": 23.8, "kelembapan": 68, "ph": 6.2, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": 23.8, "moisture": 68.0, "ph": 6.2, "timestamp": 0, "online": False} for i in range(1, 5)]},
-    "meja3": {"suhu": 24.1, "kelembapan": 75, "ph": 6.7, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": 24.1, "moisture": 75.0, "ph": 6.7, "timestamp": 0, "online": False} for i in range(1, 5)]},
+    "meja1": {"suhu": 23.5, "kelembapan": 71, "ph": 6.5, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(1, 5)]},
+    "meja2": {"suhu": 23.8, "kelembapan": 68, "ph": 6.2, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(5, 9)]},
+    "meja3": {"suhu": 24.1, "kelembapan": 75, "ph": 6.7, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(9, 13)]},
 }
+
+# Konfigurasi Validasi, TTL (5 menit), dan Alert Telegram Sensor Soil 1-12
+SENSOR_TTL_SECONDS = 300
+SENSOR_ALERT_COOLDOWN = 7200  # Anti-spam: ulangi alert maksimal tiap 2 jam jika masih mati
+CHANNEL_FAULT_STREAK_LIMIT = 3  # Minimal 3 paket error berturut-turut sebelum alert parameter rusak
+
+SOIL_CHANNEL_BOUNDS = {
+    "suhu": (10.0, 50.0, "Suhu", "C"),
+    "moisture": (0.5, 100.0, "Moisture", "%"),
+    "ph": (3.0, 9.5, "pH", ""),
+}
+
+soil_sensor_health = {
+    i: {
+        "ever_seen": False,
+        "last_valid_ts": 0.0,
+        "channels": {
+            "suhu": {"val": None, "ts": 0.0, "bad_streak": 0, "last_bad": None},
+            "moisture": {"val": None, "ts": 0.0, "bad_streak": 0, "last_bad": None},
+            "ph": {"val": None, "ts": 0.0, "bad_streak": 0, "last_bad": None},
+        },
+    }
+    for i in range(1, 13)
+}
+first_meja_mqtt_ts = 0.0
+active_sensor_alerts: dict[str, float] = {}
+
+def is_valid_soil_channel(ch_name: str, val) -> bool:
+    if val is None:
+        return False
+    try:
+        fval = float(val)
+    except (ValueError, TypeError):
+        return False
+    lo, hi, _, _ = SOIL_CHANNEL_BOUNDS[ch_name]
+    return lo <= fval <= hi
+
+def build_sensor_snapshot_with_ttl(s_num: int, now_s: float) -> dict:
+    h = soil_sensor_health[s_num]
+    ch = h["channels"]
+    eff_s = ch["suhu"]["val"] if (ch["suhu"]["val"] is not None and (now_s - ch["suhu"]["ts"]) <= SENSOR_TTL_SECONDS) else None
+    eff_m = ch["moisture"]["val"] if (ch["moisture"]["val"] is not None and (now_s - ch["moisture"]["ts"]) <= SENSOR_TTL_SECONDS) else None
+    eff_p = ch["ph"]["val"] if (ch["ph"]["val"] is not None and (now_s - ch["ph"]["ts"]) <= SENSOR_TTL_SECONDS) else None
+    is_online = (
+        h["last_valid_ts"] > 0
+        and (now_s - h["last_valid_ts"]) <= SENSOR_TTL_SECONDS
+        and (eff_s is not None or eff_m is not None or eff_p is not None)
+    )
+    return {
+        "id": s_num,
+        "nama": f"SOIL {s_num}",
+        "suhu": eff_s if is_online else None,
+        "moisture": eff_m if is_online else None,
+        "ph": eff_p if is_online else None,
+        "timestamp": int(h["last_valid_ts"] * 1000) if h["last_valid_ts"] > 0 else 0,
+        "online": is_online,
+    }
 
 latest_setpoints = {
     "sensor": {},
@@ -461,36 +518,48 @@ def on_mqtt_message(client, userdata, msg):
             record_telemetry_snapshot()
             
         elif topic in [TOPIC_MEJA1, TOPIC_MEJA2, TOPIC_MEJA3]:
+            global first_meja_mqtt_ts
+            now_s = time.time()
+            if first_meja_mqtt_ts == 0.0:
+                first_meja_mqtt_ts = now_s
             if topic == TOPIC_MEJA1:
                 meja_key, start_idx = "meja1", 1
             elif topic == TOPIC_MEJA2:
                 meja_key, start_idx = "meja2", 5
             else:
                 meja_key, start_idx = "meja3", 9
-            now_ms = int(time.time() * 1000)
-            sensors_list = latest_telemetry[meja_key].get("sensors") or [
-                {"id": start_idx + idx, "nama": f"SOIL {start_idx + idx}", "suhu": 0.0, "moisture": 0.0, "ph": 0.0, "timestamp": 0, "online": False}
-                for idx in range(4)
-            ]
+
+            sensors_list = []
             for idx in range(4):
                 s_num = start_idx + idx
                 raw_suhu = payload.get(f"Suhu{s_num}")
                 raw_moist = payload.get(f"Kelembapan{s_num}")
                 raw_ph = payload.get(f"pH{s_num}")
+                h = soil_sensor_health[s_num]
+
                 if raw_suhu is not None or raw_moist is not None or raw_ph is not None:
-                    s_val = round(float(raw_suhu) / 10.0, 1) if raw_suhu is not None else 0.0
-                    m_val = round(max(0.0, float(raw_moist) / 10.0), 1) if raw_moist is not None else 0.0
-                    p_val = round(float(raw_ph) / 10.0, 2) if raw_ph is not None else 0.0
-                    is_ok = (s_val > 0 or m_val > 0 or p_val > 0)
-                    sensors_list[idx] = {
-                        "id": s_num,
-                        "nama": f"SOIL {s_num}",
-                        "suhu": s_val,
-                        "moisture": m_val,
-                        "ph": p_val,
-                        "timestamp": now_ms if is_ok else sensors_list[idx].get("timestamp", 0),
-                        "online": is_ok
+                    parsed_map = {
+                        "suhu": round(float(raw_suhu) / 10.0, 1) if raw_suhu is not None else None,
+                        "moisture": round(float(raw_moist) / 10.0, 1) if raw_moist is not None else None,
+                        "ph": round(float(raw_ph) / 10.0, 2) if raw_ph is not None else None,
                     }
+                    any_ch_valid = False
+                    for ch_key, val in parsed_map.items():
+                        ch_state = h["channels"][ch_key]
+                        if is_valid_soil_channel(ch_key, val):
+                            ch_state["val"] = val
+                            ch_state["ts"] = now_s
+                            ch_state["bad_streak"] = 0
+                            ch_state["last_bad"] = None
+                            any_ch_valid = True
+                        else:
+                            ch_state["bad_streak"] += 1
+                            ch_state["last_bad"] = val
+                    if any_ch_valid:
+                        h["ever_seen"] = True
+                        h["last_valid_ts"] = now_s
+
+                sensors_list.append(build_sensor_snapshot_with_ttl(s_num, now_s))
             latest_telemetry[meja_key]["sensors"] = sensors_list
 
         elif topic in [TOPIC_SP_SENSOR_PUB, TOPIC_SP_SENSOR_REC]:
@@ -667,12 +736,129 @@ async def render_keep_alive():
         except Exception as e:
             print(f"[KEEP-ALIVE] Ping error: {e}")
 
+def _wib_now_str() -> str:
+    import datetime as dt
+    now_wib = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=7)
+    return now_wib.strftime("%d-%m-%Y %H:%M:%S WIB")
+
+def _evaluate_sensor_health_alerts(now_s: float) -> tuple[list[str], list[str]]:
+    new_alerts: list[str] = []
+    recoveries: list[str] = []
+
+    last_upd = latest_telemetry.get("last_update", 0)
+    # 1. Cek status PLC / Gateway MQTT utama
+    if last_upd > 0 and (now_s - last_upd) > SENSOR_TTL_SECONDS:
+        last_sent = active_sensor_alerts.get("plc_offline")
+        if last_sent is None or (now_s - last_sent) >= SENSOR_ALERT_COOLDOWN:
+            mins = int((now_s - last_upd) // 60)
+            new_alerts.append(f"- Gateway PLC / MQTT: Tidak mengirim data selama {mins} menit")
+            active_sensor_alerts["plc_offline"] = now_s
+        return new_alerts, recoveries
+    else:
+        if "plc_offline" in active_sensor_alerts and last_upd > 0 and (now_s - last_upd) <= 60:
+            del active_sensor_alerts["plc_offline"]
+            recoveries.append("- Gateway PLC / MQTT kembali terhubung")
+
+    # Jika topik meja belum pernah masuk sama sekali, tunda pengecekan per-probe
+    if first_meja_mqtt_ts == 0.0:
+        return new_alerts, recoveries
+
+    # 2. Cek masing-masing sensor SOIL 1..12
+    for s_num in range(1, 13):
+        meja_num = (s_num - 1) // 4 + 1
+        h = soil_sensor_health[s_num]
+        ch = h["channels"]
+        dead_key = f"soil_{s_num}_dead"
+        err_key = f"soil_{s_num}_err"
+
+        ttl_expired = h["ever_seen"] and ((now_s - h["last_valid_ts"]) > SENSOR_TTL_SECONDS)
+        all_channels_faulty = (
+            not h["ever_seen"]
+            and all(ch[k]["bad_streak"] >= CHANNEL_FAULT_STREAK_LIMIT for k in ("suhu", "moisture", "ph"))
+        )
+        never_seen_timeout = (
+            not h["ever_seen"]
+            and ((now_s - first_meja_mqtt_ts) > SENSOR_TTL_SECONDS)
+        )
+
+        if ttl_expired or all_channels_faulty or never_seen_timeout:
+            last_sent = active_sensor_alerts.get(dead_key)
+            if last_sent is None or (now_s - last_sent) >= SENSOR_ALERT_COOLDOWN:
+                if ttl_expired:
+                    mins = int((now_s - h["last_valid_ts"]) // 60)
+                    reason = f"Sensor mati / tidak ada data valid selama {mins} menit"
+                elif all_channels_faulty:
+                    reason = "Sensor mati / seluruh parameter membaca 0 atau error"
+                else:
+                    reason = "Sensor tidak mengirim data > 5 menit"
+                new_alerts.append(f"- Meja {meja_num} / SOIL {s_num}: {reason}")
+                active_sensor_alerts[dead_key] = now_s
+            continue
+
+        # Pemulihan dari kondisi mati total
+        if dead_key in active_sensor_alerts and h["ever_seen"] and (now_s - h["last_valid_ts"]) <= 60:
+            del active_sensor_alerts[dead_key]
+            recoveries.append(f"- Meja {meja_num} / SOIL {s_num} kembali aktif")
+
+        # Cek kerusakan sebagian parameter (misal Suhu=0 atau Moisture negatif 3x berturut-turut)
+        faulty_parts = []
+        for ch_key in ("suhu", "moisture", "ph"):
+            if ch[ch_key]["bad_streak"] >= CHANNEL_FAULT_STREAK_LIMIT:
+                _, _, label, unit = SOIL_CHANNEL_BOUNDS[ch_key]
+                bad_v = ch[ch_key]["last_bad"]
+                bad_str = f"{bad_v}{unit}" if bad_v is not None else "null"
+                faulty_parts.append(f"{label} ({bad_str})")
+
+        if faulty_parts:
+            last_sent = active_sensor_alerts.get(err_key)
+            if last_sent is None or (now_s - last_sent) >= SENSOR_ALERT_COOLDOWN:
+                new_alerts.append(f"- Meja {meja_num} / SOIL {s_num}: Pembacaan tidak valid pada {', '.join(faulty_parts)}")
+                active_sensor_alerts[err_key] = now_s
+        else:
+            if err_key in active_sensor_alerts and all(ch[k]["bad_streak"] == 0 for k in ("suhu", "moisture", "ph")):
+                del active_sensor_alerts[err_key]
+                recoveries.append(f"- Meja {meja_num} / SOIL {s_num} (parameter kembali normal)")
+
+    return new_alerts, recoveries
+
+async def monitor_sensor_health_loop():
+    while True:
+        await asyncio.sleep(30)
+        try:
+            if not os.getenv("TELEGRAM_BOT_TOKEN") or not os.getenv("TELEGRAM_CHAT_ID"):
+                continue
+            now_s = time.time()
+            alerts, recoveries = _evaluate_sensor_health_alerts(now_s)
+            if alerts:
+                msg = (
+                    f"[!] PERINGATAN SENSOR GREENHOUSE\n"
+                    f"Waktu: {_wib_now_str()}\n\n"
+                    f"Terdeteksi gangguan sensor:\n"
+                    + "\n".join(alerts)
+                    + "\n\nSegera periksa koneksi kabel probe RS485 atau catu daya sensor terkait."
+                )
+                await asyncio.to_thread(send_telegram_alert, msg)
+            if recoveries:
+                rec_msg = (
+                    f"[OK] PEMULIHAN SENSOR GREENHOUSE\n"
+                    f"Waktu: {_wib_now_str()}\n\n"
+                    f"Sensor kembali normal:\n"
+                    + "\n".join(recoveries)
+                )
+                await asyncio.to_thread(send_telegram_alert, rec_msg)
+        except Exception as e:
+            print(f"[SENSOR MONITOR] Error: {e}")
+
 @app.on_event("startup")
 async def startup_event():
     start_mqtt_client()
     task = asyncio.create_task(log_telemetry_to_supabase())
     background_tasks_set.add(task)
     task.add_done_callback(background_tasks_set.discard)
+
+    monitor_task = asyncio.create_task(monitor_sensor_health_loop())
+    background_tasks_set.add(monitor_task)
+    monitor_task.add_done_callback(background_tasks_set.discard)
     
     keepalive_task = asyncio.create_task(render_keep_alive())
     background_tasks_set.add(keepalive_task)
@@ -1702,11 +1888,16 @@ async def control_actuator(req: ControlRequest, background_tasks: BackgroundTask
 # Endpoint untuk mengambil data sensor terbaru dari MQTT
 @app.get("/latest-telemetry")
 async def get_latest_telemetry():
-    response = latest_telemetry.copy()
-    response["actuators"] = latest_actuators
     now = time.time()
+    response = latest_telemetry.copy()
+    for m_idx, m_key in enumerate(("meja1", "meja2", "meja3")):
+        start_s = m_idx * 4 + 1
+        meja_copy = dict(latest_telemetry.get(m_key, {}))
+        meja_copy["sensors"] = [build_sensor_snapshot_with_ttl(start_s + i, now) for i in range(4)]
+        response[m_key] = meja_copy
+    response["actuators"] = latest_actuators
     last_upd = latest_telemetry.get("last_update", 0)
-    response["plc_online"] = (last_upd > 0) and ((now - last_upd) < 300)
+    response["plc_online"] = (last_upd > 0) and ((now - last_upd) < SENSOR_TTL_SECONDS)
     return response
 
 @app.post("/publish-thresholds")
