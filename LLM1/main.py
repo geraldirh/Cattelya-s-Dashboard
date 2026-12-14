@@ -240,6 +240,27 @@ actuator_recap_minute = {
     "manual_triggered": False
 }
 
+def _current_live_snapshot() -> dict:
+    """Ambil snapshot hanya untuk key yang sudah benar-benar pernah diterima dari MQTT."""
+    def _val(key: str, val):
+        return val if key in mqtt_received_keys else None
+
+    return {
+        "air_temperature": _val("air_temperature", latest_telemetry.get("air_temperature")),
+        "air_humidity": _val("air_humidity", latest_telemetry.get("air_humidity")),
+        "lux": _val("lux", latest_telemetry.get("lux")),
+        "tds": _val("tds", latest_telemetry.get("tds")),
+        "m1_suhu": _val("m1_suhu", latest_telemetry.get("meja1", {}).get("suhu")),
+        "m1_humid": _val("m1_humid", latest_telemetry.get("meja1", {}).get("kelembapan")),
+        "m1_ph": _val("m1_ph", latest_telemetry.get("meja1", {}).get("ph")),
+        "m2_suhu": _val("m2_suhu", latest_telemetry.get("meja2", {}).get("suhu")),
+        "m2_humid": _val("m2_humid", latest_telemetry.get("meja2", {}).get("kelembapan")),
+        "m2_ph": _val("m2_ph", latest_telemetry.get("meja2", {}).get("ph")),
+        "m3_suhu": _val("m3_suhu", latest_telemetry.get("meja3", {}).get("suhu")),
+        "m3_humid": _val("m3_humid", latest_telemetry.get("meja3", {}).get("kelembapan")),
+        "m3_ph": _val("m3_ph", latest_telemetry.get("meja3", {}).get("ph"))
+    }
+
 def record_telemetry_snapshot():
     """Catat snapshot ke buffer dengan debouncing 5 detik.
     Satu burst MQTT (beberapa topik datang bersamaan) hanya menghasilkan 1 snapshot.
@@ -249,21 +270,7 @@ def record_telemetry_snapshot():
     if now - last_snapshot_time < 5.0:  # Debounce: abaikan jika <5 detik dari snapshot terakhir
         return
     last_snapshot_time = now
-    telemetry_minute_buffer.append({
-        "air_temperature": latest_telemetry.get("air_temperature"),
-        "air_humidity": latest_telemetry.get("air_humidity"),
-        "lux": latest_telemetry.get("lux"),
-        "tds": latest_telemetry.get("tds"),
-        "m1_suhu": latest_telemetry.get("meja1", {}).get("suhu"),
-        "m1_humid": latest_telemetry.get("meja1", {}).get("kelembapan"),
-        "m1_ph": latest_telemetry.get("meja1", {}).get("ph"),
-        "m2_suhu": latest_telemetry.get("meja2", {}).get("suhu"),
-        "m2_humid": latest_telemetry.get("meja2", {}).get("kelembapan"),
-        "m2_ph": latest_telemetry.get("meja2", {}).get("ph"),
-        "m3_suhu": latest_telemetry.get("meja3", {}).get("suhu"),
-        "m3_humid": latest_telemetry.get("meja3", {}).get("kelembapan"),
-        "m3_ph": latest_telemetry.get("meja3", {}).get("ph")
-    })
+    telemetry_minute_buffer.append(_current_live_snapshot())
 
 # Batas toleransi wajar dan batas fisik sensor greenhouse
 SENSOR_VALID_RANGES = {
@@ -284,6 +291,8 @@ SENSOR_VALID_RANGES = {
 
 # Menyimpan nilai sensor menit sebelumnya yang terverifikasi normal sebagai fallback
 last_valid_telemetry = {}
+mqtt_received_keys: set[str] = set()
+consecutive_spike_rejections: dict[str, int] = {}
 
 def is_valid_sensor_value(key: str, val) -> bool:
     """Memvalidasi apakah suatu nilai sensor berada dalam rentang fisik yang realistis."""
@@ -309,7 +318,7 @@ def is_valid_sensor_value(key: str, val) -> bool:
     return True
 
 def process_minute_telemetry():
-    global telemetry_minute_buffer, last_valid_telemetry
+    global telemetry_minute_buffer, last_valid_telemetry, consecutive_spike_rejections
     
     keys = [
         "air_temperature", "air_humidity", "lux", "tds",
@@ -318,22 +327,8 @@ def process_minute_telemetry():
         "m3_suhu", "m3_humid", "m3_ph"
     ]
 
-    # Ambil sumber data: jika buffer ada gunakan buffer, jika kosong ambil snapshot saat ini
-    raw_source = telemetry_minute_buffer if telemetry_minute_buffer else [{
-        "air_temperature": latest_telemetry.get("air_temperature"),
-        "air_humidity": latest_telemetry.get("air_humidity"),
-        "lux": latest_telemetry.get("lux"),
-        "tds": latest_telemetry.get("tds"),
-        "m1_suhu": latest_telemetry.get("meja1", {}).get("suhu"),
-        "m1_humid": latest_telemetry.get("meja1", {}).get("kelembapan"),
-        "m1_ph": latest_telemetry.get("meja1", {}).get("ph"),
-        "m2_suhu": latest_telemetry.get("meja2", {}).get("suhu"),
-        "m2_humid": latest_telemetry.get("meja2", {}).get("kelembapan"),
-        "m2_ph": latest_telemetry.get("meja2", {}).get("ph"),
-        "m3_suhu": latest_telemetry.get("meja3", {}).get("suhu"),
-        "m3_humid": latest_telemetry.get("meja3", {}).get("kelembapan"),
-        "m3_ph": latest_telemetry.get("meja3", {}).get("ph")
-    }]
+    # Ambil sumber data: jika buffer ada gunakan buffer, jika kosong ambil snapshot live saat ini
+    raw_source = telemetry_minute_buffer if telemetry_minute_buffer else [_current_live_snapshot()]
 
     aggregated = {}
 
@@ -359,20 +354,26 @@ def process_minute_telemetry():
                     continue
             filtered_vals.append(v)
 
-        # 3. Hitung agregat rata-rata jika ada nilai normal
+        # 3. Hitung agregat rata-rata jika ada nilai normal (dengan anti-deadlock bila konsisten >= 2 menit)
         candidate_avg = None
         if filtered_vals:
+            consecutive_spike_rejections[k] = 0
             candidate_avg = sum(filtered_vals) / len(filtered_vals)
         elif valid_candidates and prev_valid is None:
-            # Jika belum ada baseline historis sama sekali, gunakan rata-rata kandidat valid
+            consecutive_spike_rejections[k] = 0
             candidate_avg = sum(valid_candidates) / len(valid_candidates)
+        elif valid_candidates and prev_valid is not None:
+            streak = consecutive_spike_rejections.get(k, 0) + 1
+            consecutive_spike_rejections[k] = streak
+            if streak >= 2:
+                candidate_avg = sum(valid_candidates) / len(valid_candidates)
+                consecutive_spike_rejections[k] = 0
+                print(f"[SPIKE RECOVERY] Baseline '{k}' diperbarui ke {candidate_avg:.1f} setelah konsisten {streak} menit")
 
-        # 4. Fallback ke data 1 menit sebelumnya jika data saat ini 0, error, atau seluruhnya spike
+        # 4. Fallback ke data 1 menit sebelumnya jika data saat ini 0, error, atau spike sesaat
         if candidate_avg is not None:
             if k in ["lux", "tds"]:
                 final_val = round(candidate_avg, 0)
-            elif k in ["m3_ec"]:
-                final_val = round(candidate_avg, 3)
             else:
                 final_val = round(candidate_avg, 1)
             last_valid_telemetry[k] = final_val
@@ -382,9 +383,7 @@ def process_minute_telemetry():
                 print(f"[SENSOR FALLBACK] Data '{k}' 0/error/spike. Menggunakan data 1 menit sebelumnya: {prev_valid}")
                 aggregated[k] = prev_valid
             else:
-                # Fallback terakhir jika belum pernah ada riwayat sama sekali: ambil dari latest_telemetry jika valid
-                def_val = latest_telemetry.get(k)
-                aggregated[k] = def_val
+                aggregated[k] = None
 
     telemetry_minute_buffer.clear()
     return aggregated
@@ -460,64 +459,98 @@ def on_mqtt_message(client, userdata, msg):
         telemetry_version += 1
         
         if topic == TOPIC_TELEMETRY:
-            if "suhu" in payload: latest_telemetry["air_temperature"] = float(payload["suhu"])
-            if "kelembapan" in payload: latest_telemetry["air_humidity"] = float(payload["kelembapan"])
-            if "lux" in payload: latest_telemetry["lux"] = float(payload["lux"])
-            elif "solar" in payload: latest_telemetry["lux"] = float(payload["solar"])
-            if "tds" in payload: 
+            if "suhu" in payload:
+                latest_telemetry["air_temperature"] = float(payload["suhu"])
+                mqtt_received_keys.add("air_temperature")
+            if "kelembapan" in payload:
+                latest_telemetry["air_humidity"] = float(payload["kelembapan"])
+                mqtt_received_keys.add("air_humidity")
+            if "lux" in payload:
+                latest_telemetry["lux"] = float(payload["lux"])
+                mqtt_received_keys.add("lux")
+            elif "solar" in payload:
+                latest_telemetry["lux"] = float(payload["solar"])
+                mqtt_received_keys.add("lux")
+            if "tds" in payload:
                 latest_telemetry["tds"] = round(float(payload["tds"]) / 10.0, 1)
+                mqtt_received_keys.add("tds")
                 check_tds_alert(latest_telemetry["tds"])
             if "rssi" in payload: latest_telemetry["rssi"] = int(payload["rssi"])
             record_telemetry_snapshot()
             
         elif topic == TOPIC_TDS:
-            if "TDS" in payload: 
+            if "TDS" in payload:
                 latest_telemetry["tds"] = round(float(payload["TDS"]) / 10.0, 1)
+                mqtt_received_keys.add("tds")
                 check_tds_alert(latest_telemetry["tds"])
             record_telemetry_snapshot()
             
         elif topic == TOPIC_PYRA:
-            if "Pyrano" in payload: latest_telemetry["lux"] = float(payload["Pyrano"])
+            if "Pyrano" in payload:
+                latest_telemetry["lux"] = float(payload["Pyrano"])
+                mqtt_received_keys.add("lux")
             record_telemetry_snapshot()
             
         elif topic == TOPIC_THPR:
-            if "thp_suhu" in payload: latest_telemetry["air_temperature"] = round(float(payload["thp_suhu"]) / 10.0, 1)
-            if "thp_hum" in payload: latest_telemetry["air_humidity"] = round(float(payload["thp_hum"]) / 10.0, 1)
+            if "thp_suhu" in payload:
+                latest_telemetry["air_temperature"] = round(float(payload["thp_suhu"]) / 10.0, 1)
+                mqtt_received_keys.add("air_temperature")
+            if "thp_hum" in payload:
+                latest_telemetry["air_humidity"] = round(float(payload["thp_hum"]) / 10.0, 1)
+                mqtt_received_keys.add("air_humidity")
             record_telemetry_snapshot()
             
         elif topic == TOPIC_SOIL:
             # Parsing Data Meja 1
             if "m1_suhu" in payload:
                 v = round(float(payload["m1_suhu"]) / 10.0, 1)
-                if is_valid_sensor_value("m1_suhu", v): latest_telemetry["meja1"]["suhu"] = v
+                if is_valid_sensor_value("m1_suhu", v):
+                    latest_telemetry["meja1"]["suhu"] = v
+                    mqtt_received_keys.add("m1_suhu")
             if "m1_kelembapan" in payload:
                 v = round(float(payload["m1_kelembapan"]) / 10.0, 1)
-                if is_valid_sensor_value("m1_humid", v): latest_telemetry["meja1"]["kelembapan"] = v
+                if is_valid_sensor_value("m1_humid", v):
+                    latest_telemetry["meja1"]["kelembapan"] = v
+                    mqtt_received_keys.add("m1_humid")
             if "m1_pH" in payload:
                 v = round(float(payload["m1_pH"]) / 10.0, 1)
-                if is_valid_sensor_value("m1_ph", v): latest_telemetry["meja1"]["ph"] = v
+                if is_valid_sensor_value("m1_ph", v):
+                    latest_telemetry["meja1"]["ph"] = v
+                    mqtt_received_keys.add("m1_ph")
             
             # Parsing Data Meja 2
             if "m2_Suhu" in payload:
                 v = round(float(payload["m2_Suhu"]) / 10.0, 1)
-                if is_valid_sensor_value("m2_suhu", v): latest_telemetry["meja2"]["suhu"] = v
+                if is_valid_sensor_value("m2_suhu", v):
+                    latest_telemetry["meja2"]["suhu"] = v
+                    mqtt_received_keys.add("m2_suhu")
             if "m2_Moist" in payload:
                 v = round(float(payload["m2_Moist"]) / 10.0, 1)
-                if is_valid_sensor_value("m2_humid", v): latest_telemetry["meja2"]["kelembapan"] = v
+                if is_valid_sensor_value("m2_humid", v):
+                    latest_telemetry["meja2"]["kelembapan"] = v
+                    mqtt_received_keys.add("m2_humid")
             if "m2_pH" in payload:
                 v = round(float(payload["m2_pH"]) / 10.0, 1)
-                if is_valid_sensor_value("m2_ph", v): latest_telemetry["meja2"]["ph"] = v
+                if is_valid_sensor_value("m2_ph", v):
+                    latest_telemetry["meja2"]["ph"] = v
+                    mqtt_received_keys.add("m2_ph")
             
             # Parsing Data Meja 3
             if "m3_Suhu" in payload:
                 v = round(float(payload["m3_Suhu"]) / 10.0, 1)
-                if is_valid_sensor_value("m3_suhu", v): latest_telemetry["meja3"]["suhu"] = v
+                if is_valid_sensor_value("m3_suhu", v):
+                    latest_telemetry["meja3"]["suhu"] = v
+                    mqtt_received_keys.add("m3_suhu")
             if "m3_Moist" in payload:
                 v = round(float(payload["m3_Moist"]) / 10.0, 1)
-                if is_valid_sensor_value("m3_humid", v): latest_telemetry["meja3"]["kelembapan"] = v
+                if is_valid_sensor_value("m3_humid", v):
+                    latest_telemetry["meja3"]["kelembapan"] = v
+                    mqtt_received_keys.add("m3_humid")
             if "m3_pH" in payload:
                 v = round(float(payload["m3_pH"]) / 10.0, 1)
-                if is_valid_sensor_value("m3_ph", v): latest_telemetry["meja3"]["ph"] = v
+                if is_valid_sensor_value("m3_ph", v):
+                    latest_telemetry["meja3"]["ph"] = v
+                    mqtt_received_keys.add("m3_ph")
             record_telemetry_snapshot()
             
         elif topic in [TOPIC_MEJA1, TOPIC_MEJA2, TOPIC_MEJA3]:
