@@ -1,32 +1,38 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="id">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4f7f2">
+    <meta name="color-scheme" content="light dark">
     <title>OrchidCare | Smart Greenhouse</title>
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <!-- ApexCharts -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <!-- GSAP -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
     <!-- Lottie Player -->
-    <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>
+    <script src="https://unpkg.com/@lottiefiles/lottie-player@2.0.8/dist/lottie-player.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
     <meta name="description"
-        content="Sistem monitoring greenhouse anggrek pintar dengan analisis AI â€” diagnosis penyakit, kontrol aktuator, dan data logger terpadu.">
+        content="Sistem monitoring greenhouse anggrek pintar dengan analisis AI: diagnosis penyakit, kontrol aktuator, dan data logger terpadu.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800;900&display=swap"
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="/static/style.css?v=20261216a">
+    <link rel="stylesheet" href="/static/style.css?v=20261216b">
 
     <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@0.469.0"></script>
     <style>
         .lucide {
             width: 1.2em;
@@ -38,28 +44,29 @@
 </head>
 
 <body>
+    <a class="skip-link" href="#mainContent">Lewati ke konten utama</a>
 
     <!-- â”€â”€â”€â”€â”€ HERO â”€â”€â”€â”€â”€ -->
-    <div class="hero">
-        <div class="plc-status offline" id="plcStatus">
-            <div class="indicator"></div> <span id="plcStatusText">PLC Offline</span>
+    <header class="hero">
+        <div class="plc-status offline" id="plcStatus" role="status" aria-live="polite">
+            <div class="indicator" aria-hidden="true"></div> <span id="plcStatusText">PLC Offline</span>
         </div>
-        <div class="hero-badge"><i data-lucide="leaf"></i> Smart Greenhouse IoT & AI</div>
-        <h1 ondblclick="unlockSecretConfig()" style="cursor: pointer;">
+        <div class="hero-badge"><i aria-hidden="true" data-lucide="leaf"></i> Smart Greenhouse IoT & AI</div>
+        <h1 ondblclick="unlockSecretConfig()" translate="no">
             <span class="white">Orchid</span><span class="purple">Care</span>
-            <span class="green"><i data-lucide="flower"></i></span>
+            <span class="green"><i aria-hidden="true" data-lucide="flower"></i></span>
         </h1>
         <p>Sistem monitoring greenhouse anggrek cerdas ~ diagnosis penyakit, kendali aktuator otomatis, dan analitik
             data real-time</p>
-    </div>
+    </header>
 
     <!-- â”€â”€â”€â”€â”€ MAIN â”€â”€â”€â”€â”€ -->
-    <div class="main-wrapper">
+    <main class="main-wrapper" id="mainContent" tabindex="-1">
 
         <!-- TOMBOL HAMBURGER MOBILE -->
-        <button class="mobile-nav-toggle" id="mobileNavToggle" onclick="toggleMobileMenu()"
+        <button type="button" class="mobile-nav-toggle" id="mobileNavToggle" onclick="toggleMobileMenu()" aria-label="Buka menu navigasi" aria-controls="mainTabsNav"
             style="display: none !important;">
-            <span id="mobileNavTitle"><i data-lucide="thermometer"></i> Monitoring</span>
+            <span id="mobileNavTitle"><i aria-hidden="true" data-lucide="thermometer"></i> Monitoring</span>
             <div class="mobile-burger-icon">
                 <span></span>
                 <span></span>
@@ -68,23 +75,23 @@
         </button>
 
         <!-- TAB BAR -->
-        <div class="tabs-nav" id="mainTabsNav" style="display: none !important;">
-            <button class="tab-btn active" id="tabBtn-greenhouse" onclick="switchTab('greenhouse')">
-                <i data-lucide="thermometer"></i> Monitoring
+        <nav class="tabs-nav" id="mainTabsNav" aria-label="Navigasi tab" style="display: none !important;">
+            <button type="button" class="tab-btn active" id="tabBtn-greenhouse" onclick="switchTab('greenhouse')">
+                <i aria-hidden="true" data-lucide="thermometer"></i> Monitoring
             </button>
-            <button class="tab-btn" id="tabBtn-control" onclick="switchTab('control')">
-                <i data-lucide="zap"></i> Kontrol Aktuator
+            <button type="button" class="tab-btn" id="tabBtn-control" onclick="switchTab('control')">
+                <i aria-hidden="true" data-lucide="zap"></i> Kontrol Aktuator
             </button>
-            <button class="tab-btn" id="tabBtn-diagnose" onclick="switchTab('diagnose')">
-                <i data-lucide="camera"></i> Dokter Anggrek
+            <button type="button" class="tab-btn" id="tabBtn-diagnose" onclick="switchTab('diagnose')">
+                <i aria-hidden="true" data-lucide="camera"></i> Dokter Anggrek
             </button>
-            <button class="tab-btn" id="tabBtn-simconfig" onclick="switchTab('simconfig')" style="display: none;">
-                <i data-lucide="settings"></i> Konfig Threshold
+            <button type="button" class="tab-btn" id="tabBtn-simconfig" onclick="switchTab('simconfig')" style="display: none;">
+                <i aria-hidden="true" data-lucide="settings"></i> Konfig Threshold
             </button>
-            <button class="tab-btn" id="tabBtn-logger" onclick="switchTab('logger')">
-                <i data-lucide="bar-chart-2"></i> Data Logger
+            <button type="button" class="tab-btn" id="tabBtn-logger" onclick="switchTab('logger')">
+                <i aria-hidden="true" data-lucide="bar-chart-2"></i> Data Logger
             </button>
-        </div>
+        </nav>
 
         <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• TAB: DOKTER ANGGREK â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
         <div class="tab-content" id="diagnose-tab">
@@ -93,16 +100,16 @@
                 <!-- Kiri: Recent Chats -->
                 <div class="recent-sidebar" id="recentSidebar">
                     <div class="recent-title">
-                        <span>Recents</span>
+                        <span>Riwayat Chat</span>
                         <div style="display:flex; gap:8px;">
-                            <button class="new-chat-btn" onclick="createNewChat()">+ New</button>
-                            <button class="close-sidebar-btn" onclick="toggleChatSidebar()"
-                                style="display:none; background:transparent; border:none; color:#fff; cursor:pointer;"><i
+                            <button type="button" class="new-chat-btn" onclick="createNewChat()">+ Chat Baru</button>
+                            <button type="button" class="close-sidebar-btn" onclick="toggleChatSidebar()" aria-label="Tutup riwayat chat"
+                                style="display:none; background:transparent; border:none; color:#fff; cursor:pointer;"><i aria-hidden="true"
                                     data-lucide="x"></i></button>
                         </div>
                     </div>
-                    <div class="recent-list" id="recentChatsList">
-                        <div style="text-align:center; color:#94a3b8; font-size:0.85rem; margin-top:20px;">Memuat...
+                    <div class="recent-list" id="recentChatsList" aria-live="polite">
+                        <div style="text-align:center; color:#94a3b8; font-size:0.85rem; margin-top:20px;">Memuat…
                         </div>
                     </div>
                 </div>
@@ -111,38 +118,38 @@
                 <div class="glass-card chat-box">
                     <div class="chat-header">
                         <div style="display: flex; align-items: center; gap: 12px;">
-                            <button class="chat-sidebar-toggle" onclick="toggleChatSidebar()"
-                                style="display:none; background:transparent; border:none; color:var(--text-dark); cursor:pointer;"><i
+                            <button type="button" class="chat-sidebar-toggle" onclick="toggleChatSidebar()" aria-label="Buka riwayat chat"
+                                style="display:none; background:transparent; border:none; color:var(--text-dark); cursor:pointer;"><i aria-hidden="true"
                                     data-lucide="menu"></i></button>
-                            <div class="chat-header-title"><lottie-player
+                            <div class="chat-header-title" translate="no"><lottie-player aria-hidden="true" class="decor-anim"
                                     src="https://assets2.lottiefiles.com/packages/lf20_dhcs95q8.json"
                                     background="transparent" speed="1"
                                     style="width: 28px; height: 28px; display:inline-block; margin-right:4px;" loop
                                     autoplay></lottie-player> Dokter Anggrek Chat AI
                             </div>
                         </div>
-                        <button class="chat-reset-btn" onclick="resetChat()"><i data-lucide="trash-2"></i>
-                            Reset</button>
+                        <button type="button" class="chat-reset-btn" onclick="resetChat()"><i aria-hidden="true" data-lucide="trash-2"></i>
+                            Chat Baru</button>
                     </div>
-                    <div class="chat-messages" id="chatMessages">
+                    <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="Percakapan dengan Dokter Anggrek">
                         <div class="chat-bubble ai">
-                            Halo! Saya <b>Dokter Anggrek AI</b> <i data-lucide="flower"></i><br><br>
+                            Halo! Saya <b>Dokter Anggrek AI</b> <i aria-hidden="true" data-lucide="flower"></i><br><br>
                             Saya siap membantu Anda dalam:<br>
                             • Diagnosis penyakit & hama anggrek via foto<br>
                             • Perawatan, penyiraman, dan pemupukan<br>
                             • Tips media tanam & pencegahan hama<br>
                             • Konsultasi anggrek lainnya<br><br>
-                            Ketik pertanyaan atau klik ikon <b><i data-lucide="paperclip"></i> Foto</b> untuk
-                            melampirkan gambar anggrek Anda! <i data-lucide="stethoscope"></i>
+                            Ketik pertanyaan atau klik ikon <b><i aria-hidden="true" data-lucide="paperclip"></i> Foto</b> untuk
+                            melampirkan gambar anggrek Anda! <i aria-hidden="true" data-lucide="stethoscope"></i>
                         </div>
                     </div>
 
                     <!-- Bar Pratinjau Foto Lampiran Chat -->
                     <div class="chat-attach-preview-bar" id="chatAttachPreviewBar">
                         <div class="chat-attach-preview-item">
-                            <img id="chatAttachThumb" class="chat-attach-thumb" src="" alt="Pratinjau Foto">
+                            <img id="chatAttachThumb" class="chat-attach-thumb" alt="Pratinjau foto terlampir" width="48" height="48">
                             <button type="button" class="chat-attach-remove-btn" onclick="clearChatImageAttachment()"
-                                title="Hapus foto"><i data-lucide="x"></i></button>
+                                title="Hapus foto" aria-label="Hapus foto terlampir"><i aria-hidden="true" data-lucide="x"></i></button>
                         </div>
                         <div style="font-size:0.8rem; color:var(--text-muted); margin-left:12px;">
                             Foto anggrek terlampir (klik kirim untuk menganalisis)
@@ -151,19 +158,21 @@
 
                     <!-- Input Bar Obrolan -->
                     <div class="chat-input-bar">
-                        <input type="file" id="chatFileInput" accept="image/jpeg,image/png,image/webp"
+                        <input type="file" id="chatFileInput" name="chat_image" aria-label="Pilih foto anggrek" accept="image/jpeg,image/png,image/webp"
                             style="display: none;" onchange="handleChatFileSelect(event)">
 
                         <button type="button" class="chat-attach-btn" id="chatAttachBtn"
-                            onclick="document.getElementById('chatFileInput').click()" title="Lampirkan Foto">
-                            <i data-lucide="paperclip"></i>
+                            onclick="document.getElementById('chatFileInput').click()" title="Lampirkan Foto" aria-label="Lampirkan foto">
+                            <i aria-hidden="true" data-lucide="paperclip"></i>
                         </button>
 
-                        <input type="text" id="chatInputField" class="chat-input" placeholder="Tanya dokter anggrek..."
-                            onkeydown="if(event.key==='Enter') sendChatMessage()">
+                        <input type="text" id="chatInputField" name="chat_message" class="chat-input"
+                            placeholder="Contoh: kenapa daun anggrek menguning…" aria-label="Pesan untuk Dokter Anggrek"
+                            autocomplete="off" enterkeyhint="send"
+                            onkeydown="if(event.key==='Enter' &amp;&amp; !event.isComposing) sendChatMessage()">
 
-                        <button class="chat-send-btn" id="chatSendBtn" onclick="sendChatMessage()" title="Kirim">
-                            <i data-lucide="send-horizontal"></i>
+                        <button type="button" class="chat-send-btn" id="chatSendBtn" onclick="sendChatMessage()" title="Kirim" aria-label="Kirim pesan">
+                            <i aria-hidden="true" data-lucide="send-horizontal"></i>
                         </button>
                     </div>
                 </div>
@@ -179,11 +188,11 @@
                     <!-- Cuaca -->
                     <div class="weather-card col-25">
                         <div class="metric-card-head" style="border-bottom:none; margin-bottom:4px;">
-                            <span class="metric-card-icon"><i data-lucide="cloud-sun"></i></span>
+                            <span class="metric-card-icon"><i aria-hidden="true" data-lucide="cloud-sun"></i></span>
                             <span class="metric-card-title" style="color:rgba(255,255,255,0.9);">Cuaca Saat Ini</span>
                         </div>
                         <div style="margin: 6px 0;">
-                            <div id="wTemp"
+                            <div id="wTemp" class="num"
                                 style="font-family:'Outfit',sans-serif; font-size:2.5rem; font-weight:900; line-height:1;">
                                 --.-&deg;C</div>
                             <div style="font-size:0.82rem; opacity:0.85; margin-top:6px; font-weight:500;">Bandung, West
@@ -192,42 +201,42 @@
                         <div
                             style="display:flex; justify-content:center; gap:10px; font-size:0.75rem; margin-top:8px; font-weight:700;">
                             <span style="background:rgba(255,255,255,0.18); padding:5px 12px; border-radius:20px;"
-                                id="wWind"><i data-lucide="wind"></i> -- km/h</span>
+                                id="wWind"><i aria-hidden="true" data-lucide="wind"></i> --&nbsp;km/h</span>
                             <span style="background:rgba(255,255,255,0.18); padding:5px 12px; border-radius:20px;"
-                                id="wHumid"><i data-lucide="droplet"></i> --%</span>
+                                id="wHumid"><i aria-hidden="true" data-lucide="droplet"></i> --%</span>
                         </div>
                     </div>
 
                     <!-- Informasi Lingkungan -->
                     <div class="metric-card col-25">
                         <div class="metric-card-head">
-                            <span class="metric-card-icon"><i data-lucide="leaf"></i></span>
+                            <span class="metric-card-icon"><i aria-hidden="true" data-lucide="leaf"></i></span>
                             <span class="metric-card-title">Informasi Lingkungan</span>
                         </div>
                         <div class="gauges-centered-row">
                             <!-- Suhu Udara -->
                             <div class="gauge-item">
                                 <div class="gauge-wrap">
-                                    <svg class="gauge-svg" viewBox="0 0 80 80">
+                                    <svg class="gauge-svg" aria-hidden="true" focusable="false" viewBox="0 0 80 80">
                                         <circle cx="40" cy="40" r="32" stroke="#f1f5f9" stroke-width="6" fill="none" />
                                         <circle id="cAirTemp" cx="40" cy="40" r="32" stroke="#2e7d32" stroke-width="6"
                                             fill="none" stroke-linecap="round" stroke-dasharray="0 201.1"
                                             style="transition:stroke-dasharray .6s ease" />
                                     </svg>
-                                    <div class="gauge-val" id="vAirTemp">--</div>
+                                    <div class="gauge-val num" id="vAirTemp">--</div>
                                 </div>
                                 <span class="gauge-lbl">Suhu Udara</span>
                             </div>
                             <!-- Kelembapan Udara -->
                             <div class="gauge-item">
                                 <div class="gauge-wrap">
-                                    <svg class="gauge-svg" viewBox="0 0 80 80">
+                                    <svg class="gauge-svg" aria-hidden="true" focusable="false" viewBox="0 0 80 80">
                                         <circle cx="40" cy="40" r="32" stroke="#f1f5f9" stroke-width="6" fill="none" />
                                         <circle id="cAirHumid" cx="40" cy="40" r="32" stroke="#0284c7" stroke-width="6"
                                             fill="none" stroke-linecap="round" stroke-dasharray="0 201.1"
                                             style="transition:stroke-dasharray .6s ease" />
                                     </svg>
-                                    <div class="gauge-val" id="vAirHumid">--</div>
+                                    <div class="gauge-val num" id="vAirHumid">--</div>
                                 </div>
                                 <span class="gauge-lbl">Kelembapan</span>
                             </div>
@@ -237,19 +246,19 @@
                     <!-- Intensitas Cahaya (Card Baru) -->
                     <div class="metric-card col-25">
                         <div class="metric-card-head">
-                            <span class="metric-card-icon"><i data-lucide="sun"></i></span>
+                            <span class="metric-card-icon"><i aria-hidden="true" data-lucide="sun"></i></span>
                             <span class="metric-card-title">Intensitas Cahaya</span>
                         </div>
                         <div class="gauges-centered-row">
                             <div class="gauge-item">
                                 <div class="gauge-wrap">
-                                    <svg class="gauge-svg" viewBox="0 0 80 80">
+                                    <svg class="gauge-svg" aria-hidden="true" focusable="false" viewBox="0 0 80 80">
                                         <circle cx="40" cy="40" r="32" stroke="#f1f5f9" stroke-width="6" fill="none" />
                                         <circle id="cLuxGauge" cx="40" cy="40" r="32" stroke="#f9a825" stroke-width="6"
                                             fill="none" stroke-linecap="round" stroke-dasharray="0 201.1"
                                             style="transition:stroke-dasharray .6s ease" />
                                     </svg>
-                                    <div class="gauge-val" id="vLux" style="font-size:0.85rem;">--</div>
+                                    <div class="gauge-val num" id="vLux" style="font-size:0.85rem;">--</div>
                                 </div>
                                 <span class="gauge-lbl">Lux</span>
                             </div>
@@ -259,20 +268,20 @@
                     <!-- Informasi Air / Toren Nutrisi -->
                     <div class="metric-card col-25">
                         <div class="metric-card-head">
-                            <span class="metric-card-icon"><i data-lucide="droplet"></i></span>
+                            <span class="metric-card-icon"><i aria-hidden="true" data-lucide="droplet"></i></span>
                             <span class="metric-card-title">Kualitas Toren Nutrisi</span>
                         </div>
                         <div class="gauges-centered-row">
                             <!-- TDS -->
                             <div class="gauge-item">
                                 <div class="gauge-wrap">
-                                    <svg class="gauge-svg" viewBox="0 0 80 80">
+                                    <svg class="gauge-svg" aria-hidden="true" focusable="false" viewBox="0 0 80 80">
                                         <circle cx="40" cy="40" r="32" stroke="#f1f5f9" stroke-width="6" fill="none" />
                                         <circle id="cTDS" cx="40" cy="40" r="32" stroke="#0277bd" stroke-width="6"
                                             fill="none" stroke-linecap="round" stroke-dasharray="0 201.1"
                                             style="transition:stroke-dasharray .6s ease" />
                                     </svg>
-                                    <div class="gauge-val" id="vTDS" style="font-size:0.9rem;">--</div>
+                                    <div class="gauge-val num" id="vTDS" style="font-size:0.9rem;">--</div>
                                 </div>
                                 <span class="gauge-lbl">TDS (ppm)</span>
                             </div>
@@ -283,7 +292,7 @@
                     <div class="col-100">
                         <div class="meja-header">
                             <span class="meja-header-line"></span>
-                            <span class="meja-header-text"><i data-lucide="sprout"></i> Sensor Soil Permeja</span>
+                            <span class="meja-header-text"><i aria-hidden="true" data-lucide="sprout"></i> Sensor Soil Permeja</span>
                             <span class="meja-header-line"></span>
                         </div>
                     </div>
@@ -297,12 +306,12 @@
                                         <span class="soil-avg-badge" data-field="avg-label">PLC Offline</span>
                                     </div>
                                     <div class="soil-card-icon-badge" aria-hidden="true">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                                        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
                                     </div>
                                 </div>
                                 <div class="soil-hero-metric">
                                     <div class="soil-metric-label">
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                                        <svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
                                         KELEMBABAN TANAH
                                     </div>
                                     <div class="soil-hero-value"><span data-field="moisture">--</span><span class="soil-hero-unit" data-field="moisture-unit"></span></div>
@@ -311,7 +320,7 @@
                                 <div class="soil-sub-metrics-row">
                                     <div class="soil-sub-col">
                                         <div class="soil-metric-label">
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+                                            <svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
                                             SUHU TANAH
                                         </div>
                                         <div class="soil-sub-value"><span data-field="suhu">--</span><span class="soil-sub-unit" data-field="suhu-unit"></span></div>
@@ -330,7 +339,7 @@
                                     <span data-field="updated">PLC Offline</span>
                                     <button type="button" class="soil-detail-btn" data-open-soil-detail="1" aria-label="Lihat detail sensor MEJA 1">
                                         <span>Detail</span>
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                        <svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                                     </button>
                                 </footer>
                             </article>
@@ -341,12 +350,12 @@
                                         <span class="soil-avg-badge" data-field="avg-label">PLC Offline</span>
                                     </div>
                                     <div class="soil-card-icon-badge" aria-hidden="true">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                                        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
                                     </div>
                                 </div>
                                 <div class="soil-hero-metric">
                                     <div class="soil-metric-label">
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                                        <svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
                                         KELEMBABAN TANAH
                                     </div>
                                     <div class="soil-hero-value"><span data-field="moisture">--</span><span class="soil-hero-unit" data-field="moisture-unit"></span></div>
@@ -355,7 +364,7 @@
                                 <div class="soil-sub-metrics-row">
                                     <div class="soil-sub-col">
                                         <div class="soil-metric-label">
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+                                            <svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
                                             SUHU TANAH
                                         </div>
                                         <div class="soil-sub-value"><span data-field="suhu">--</span><span class="soil-sub-unit" data-field="suhu-unit"></span></div>
@@ -374,7 +383,7 @@
                                     <span data-field="updated">PLC Offline</span>
                                     <button type="button" class="soil-detail-btn" data-open-soil-detail="2" aria-label="Lihat detail sensor MEJA 2">
                                         <span>Detail</span>
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                        <svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                                     </button>
                                 </footer>
                             </article>
@@ -385,12 +394,12 @@
                                         <span class="soil-avg-badge" data-field="avg-label">PLC Offline</span>
                                     </div>
                                     <div class="soil-card-icon-badge" aria-hidden="true">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                                        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
                                     </div>
                                 </div>
                                 <div class="soil-hero-metric">
                                     <div class="soil-metric-label">
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                                        <svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
                                         KELEMBABAN TANAH
                                     </div>
                                     <div class="soil-hero-value"><span data-field="moisture">--</span><span class="soil-hero-unit" data-field="moisture-unit"></span></div>
@@ -399,7 +408,7 @@
                                 <div class="soil-sub-metrics-row">
                                     <div class="soil-sub-col">
                                         <div class="soil-metric-label">
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+                                            <svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
                                             SUHU TANAH
                                         </div>
                                         <div class="soil-sub-value"><span data-field="suhu">--</span><span class="soil-sub-unit" data-field="suhu-unit"></span></div>
@@ -418,7 +427,7 @@
                                     <span data-field="updated">PLC Offline</span>
                                     <button type="button" class="soil-detail-btn" data-open-soil-detail="3" aria-label="Lihat detail sensor MEJA 3">
                                         <span>Detail</span>
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                        <svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                                     </button>
                                 </footer>
                             </article>
@@ -434,8 +443,8 @@
         <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• TAB: KONTROL AKTUATOR â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
         <div class="tab-content" id="control-tab">
             <div class="sim-panel" style="max-width: 820px; margin: 0 auto;">
-                <div class="section-title" style="margin-bottom:8px;"><i data-lucide="zap"></i> Panel Kontrol Aktuator
-                    Greenhouse</div>
+                <h2 class="section-title" style="margin-bottom:8px;"><i aria-hidden="true" data-lucide="zap"></i> Panel Kontrol Aktuator
+                    Greenhouse</h2>
                 <p style="font-size:0.86rem; color:var(--text-muted); margin-bottom:22px; line-height:1.5;">
                     Pilih mode operasi sistem atau kendalikan perangkat pendingin, ventilasi, dan irigasi secara
                     langsung.
@@ -446,18 +455,18 @@
                     <div class="mode-bar">
                         <span class="mode-label">MODE KONTROL</span>
                         <div class="mode-pills">
-                            <button class="mode-pill active" id="btnModeAuto" onclick="setActuatorMode('auto')"><i
+                            <button type="button" class="mode-pill active" id="btnModeAuto" aria-pressed="true" onclick="setActuatorMode('auto')"><i aria-hidden="true"
                                     data-lucide="bot"></i>
                                 Auto</button>
-                            <button class="mode-pill" id="btnModeManual" onclick="setActuatorMode('manual')"><i
+                            <button type="button" class="mode-pill" id="btnModeManual" aria-pressed="false" onclick="setActuatorMode('manual')"><i aria-hidden="true"
                                     data-lucide="settings"></i>
                                 Manual</button>
                         </div>
                     </div>
 
                     <div class="mode-hint">
-                        <span style="font-size:1.1rem; flex-shrink:0;"><i data-lucide="lightbulb"></i></span>
-                        <span id="modeDesc">Mode otomatis aktif. Aktuator dikontrol otomatis oleh AI berdasarkan data
+                        <span style="font-size:1.1rem; flex-shrink:0;"><i aria-hidden="true" data-lucide="lightbulb"></i></span>
+                        <span id="modeDesc" aria-live="polite">Mode otomatis aktif. Aktuator dikontrol otomatis oleh AI berdasarkan data
                             sensor secara real-time.</span>
                     </div>
 
@@ -499,7 +508,7 @@
                     <div class="actuators-grid locked" id="actuatorsGridContainer">
                         <!-- Lock Overlay -->
                         <div class="actuator-lock-overlay">
-                            <i data-lucide="lock"
+                            <i aria-hidden="true" data-lucide="lock"
                                 style="width: 48px; height: 48px; color: #475569; margin-bottom: 12px;"></i>
                             <span
                                 style="font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 1.2rem; color: #334155;">Mode
@@ -510,7 +519,7 @@
                         <!-- Exhaust Fan -->
                         <div class="actuator-card" id="fanBox">
                             <div class="act-left">
-                                <div class="act-icon-wrap"><i data-lucide="wind"></i></div>
+                                <div class="act-icon-wrap"><i aria-hidden="true" data-lucide="wind"></i></div>
                                 <div class="act-details">
                                     <span class="act-name">Exhaust Fan</span>
                                 </div>
@@ -518,7 +527,7 @@
                             <div class="act-right">
                                 <span class="act-badge" id="fanStatus">OFF</span>
                                 <label class="sw">
-                                    <input type="checkbox" id="exhaust_fanSwitch" class="actuator-switch"
+                                    <input type="checkbox" id="exhaust_fanSwitch" name="exhaust_fanSwitch" class="actuator-switch" role="switch" aria-label="Exhaust Fan"
                                         onchange="toggleManualActuator('exhaust_fan',this.checked)" disabled>
                                     <span class="sw-track"></span>
                                 </label>
@@ -528,7 +537,7 @@
                         <!-- Mist Ruangan -->
                         <div class="actuator-card" id="mistRoomBox">
                             <div class="act-left">
-                                <div class="act-icon-wrap"><i data-lucide="cloud-fog"></i></div>
+                                <div class="act-icon-wrap"><i aria-hidden="true" data-lucide="cloud-fog"></i></div>
                                 <div class="act-details">
                                     <span class="act-name">Mist Ruangan</span>
                                 </div>
@@ -536,7 +545,7 @@
                             <div class="act-right">
                                 <span class="act-badge" id="mistRoomStatus">OFF</span>
                                 <label class="sw">
-                                    <input type="checkbox" id="mist_ruanganSwitch" class="actuator-switch"
+                                    <input type="checkbox" id="mist_ruanganSwitch" name="mist_ruanganSwitch" class="actuator-switch" role="switch" aria-label="Mist Ruangan"
                                         onchange="toggleManualActuator('mist_ruangan',this.checked)" disabled>
                                     <span class="sw-track mist"></span>
                                 </label>
@@ -546,7 +555,7 @@
                         <!-- Pompa Siram Air -->
                         <div class="actuator-card" id="siramAirBox">
                             <div class="act-left">
-                                <div class="act-icon-wrap"><i data-lucide="droplet"></i></div>
+                                <div class="act-icon-wrap"><i aria-hidden="true" data-lucide="droplet"></i></div>
                                 <div class="act-details">
                                     <span class="act-name">Pompa Air Murni</span>
                                 </div>
@@ -554,7 +563,7 @@
                             <div class="act-right">
                                 <span class="act-badge" id="siramAirStatus">OFF</span>
                                 <label class="sw">
-                                    <input type="checkbox" id="penyiraman_airSwitch" class="actuator-switch"
+                                    <input type="checkbox" id="penyiraman_airSwitch" name="penyiraman_airSwitch" class="actuator-switch" role="switch" aria-label="Pompa Air Murni"
                                         onchange="toggleManualActuator('penyiraman_air',this.checked)" disabled>
                                     <span class="sw-track mist"></span>
                                 </label>
@@ -564,7 +573,7 @@
                         <!-- Pompa Nutrisi -->
                         <div class="actuator-card" id="pupukBox">
                             <div class="act-left">
-                                <div class="act-icon-wrap"><i data-lucide="flask-conical"></i></div>
+                                <div class="act-icon-wrap"><i aria-hidden="true" data-lucide="flask-conical"></i></div>
                                 <div class="act-details">
                                     <span class="act-name">Pompa Nutrisi</span>
                                 </div>
@@ -572,7 +581,7 @@
                             <div class="act-right">
                                 <span class="act-badge" id="pupukStatus">OFF</span>
                                 <label class="sw">
-                                    <input type="checkbox" id="penyiraman_pupukSwitch" class="actuator-switch"
+                                    <input type="checkbox" id="penyiraman_pupukSwitch" name="penyiraman_pupukSwitch" class="actuator-switch" role="switch" aria-label="Pompa Nutrisi"
                                         onchange="toggleManualActuator('penyiraman_pupuk',this.checked)" disabled>
                                     <span class="sw-track pupuk"></span>
                                 </label>
@@ -586,14 +595,14 @@
         <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• TAB 3: KONFIG DUMMY â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
         <div class="tab-content" id="simconfig-tab">
             <div class="sim-panel">
-                <div class="section-title"><i data-lucide="settings"></i> PLC Threshold Configuration</div>
+                <h2 class="section-title"><i aria-hidden="true" data-lucide="settings"></i> Konfigurasi Threshold PLC</h2>
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap: 15px; flex-wrap:wrap; margin-bottom: 26px;">
                     <p style="font-size:0.88rem; color:var(--text-muted); line-height:1.65; margin:0; flex:1; min-width:300px;">
                         Gunakan penggeser di bawah ini untuk mengatur batas ambang (threshold) logika PLC.
                         Klik <b>Kirim Threshold ke PLC</b> untuk meneruskan parameter ini melalui MQTT.
                     </p>
-                    <button onclick="testTelegramAlert()" style="background:#24A1DE; color:white; border:none; padding:10px 18px; border-radius:10px; cursor:pointer; font-weight:700; font-family:'Outfit',sans-serif; display:flex; align-items:center; gap:8px; box-shadow: 0 4px 12px rgba(36,161,222,0.3); transition:all 0.2s; flex-shrink:0;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
-                        <i data-lucide="send"></i> Test Telegram
+                    <button type="button" class="btn-telegram" onclick="testTelegramAlert()">
+                        <i aria-hidden="true" data-lucide="send"></i> Test Telegram
                     </button>
                 </div>
 
@@ -608,11 +617,12 @@
                             font-size: 0.95rem;
                             margin-top: 5px;
                             box-sizing: border-box;
-                            outline: none;
-                            transition: border-color 0.2s;
+                            transition: border-color 0.2s, box-shadow 0.2s;
                         }
 
-                        .setpoint-input:focus {
+                        .setpoint-input:focus-visible {
+                            outline: 2px solid var(--primary);
+                            outline-offset: 1px;
                             border-color: var(--primary);
                         }
 
@@ -742,8 +752,18 @@
                             border-radius: 50% !important;
                             cursor: pointer !important;
                             padding: 0 !important;
-                            transition: all 0.2s ease !important;
+                            transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease !important;
                             flex-shrink: 0 !important;
+                        }
+
+                        .chat-input-bar:focus-within {
+                            box-shadow: 0 0 0 2px var(--primary) !important;
+                        }
+
+                        .chat-attach-btn:focus-visible,
+                        .chat-send-btn:focus-visible {
+                            outline: 2px solid var(--primary) !important;
+                            outline-offset: 2px;
                         }
 
                         .chat-attach-btn:hover {
@@ -768,7 +788,7 @@
                             border: none !important;
                             padding: 0 8px !important;
                             font-size: 0.95rem !important;
-                            outline: none !important;
+                            outline: none !important; /* ring via .chat-input-bar:focus-within */
                             color: var(--text-dark) !important;
                             box-shadow: none !important;
                         }
@@ -783,70 +803,70 @@
                         }
                     </style>
                     <!-- SP Sensor -->
-                    <div style="grid-column: 1 / -1; margin-bottom: -5px;"><strong style="color:var(--text-muted)"><i
+                    <div style="grid-column: 1 / -1; margin-bottom: -5px;"><strong style="color:var(--text-muted)"><i aria-hidden="true"
                                 data-lucide="cloud-sun"></i> Setpoint Sensor</strong></div>
 
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="thermometer"></i> Suhu Siang (&deg;C)</span></div>
-                        <input type="number" id="spSuhuSiang" value="30" step="0.5" class="setpoint-input">
+                        <div class="sl-row"><label for="spSuhuSiang"><i aria-hidden="true" data-lucide="thermometer"></i> Suhu Siang (&deg;C)</label></div>
+                        <input type="number" id="spSuhuSiang" name="sp_suhu_siang" inputmode="decimal" autocomplete="off" value="30" step="0.5" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="thermometer"></i> Suhu Malam (&deg;C)</span></div>
-                        <input type="number" id="spSuhuMalam" value="25" step="0.5" class="setpoint-input">
+                        <div class="sl-row"><label for="spSuhuMalam"><i aria-hidden="true" data-lucide="thermometer"></i> Suhu Malam (&deg;C)</label></div>
+                        <input type="number" id="spSuhuMalam" name="sp_suhu_malam" inputmode="decimal" autocomplete="off" value="25" step="0.5" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="droplet"></i> Hum Low (%)</span></div>
-                        <input type="number" id="spHumLow" value="60" class="setpoint-input">
+                        <div class="sl-row"><label for="spHumLow"><i aria-hidden="true" data-lucide="droplet"></i> Hum Low (%)</label></div>
+                        <input type="number" id="spHumLow" name="sp_hum_low" inputmode="decimal" autocomplete="off" value="60" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="droplet"></i> TDS Sp (ppm)</span></div>
-                        <input type="number" id="spTDSSp" value="200" class="setpoint-input">
+                        <div class="sl-row"><label for="spTDSSp"><i aria-hidden="true" data-lucide="droplet"></i> TDS Sp (ppm)</label></div>
+                        <input type="number" id="spTDSSp" name="sp_tds" inputmode="decimal" autocomplete="off" value="200" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="sprout"></i> Soil Temp (&deg;C)</span></div>
-                        <input type="number" id="spSoilTemp" value="25" step="0.5" class="setpoint-input">
+                        <div class="sl-row"><label for="spSoilTemp"><i aria-hidden="true" data-lucide="sprout"></i> Soil Temp (&deg;C)</label></div>
+                        <input type="number" id="spSoilTemp" name="sp_soil_temp" inputmode="decimal" autocomplete="off" value="25" step="0.5" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="droplet"></i> Soil Moist (%)</span></div>
-                        <input type="number" id="spSoilMoist" value="60" class="setpoint-input">
+                        <div class="sl-row"><label for="spSoilMoist"><i aria-hidden="true" data-lucide="droplet"></i> Soil Moist (%)</label></div>
+                        <input type="number" id="spSoilMoist" name="sp_soil_moist" inputmode="decimal" autocomplete="off" value="60" class="setpoint-input">
                     </div>
 
                     <!-- SP Durasi -->
                     <div style="grid-column: 1 / -1; margin-top: 15px; margin-bottom: -5px;"><strong
-                            style="color:var(--text-muted)"><i data-lucide="timer"></i> Setpoint Durasi Aktuator
+                            style="color:var(--text-muted)"><i aria-hidden="true" data-lucide="timer"></i> Setpoint Durasi Aktuator
                             (detik)</strong></div>
 
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="wind"></i> Mist ON</span></div>
-                        <input type="number" id="spMistOn" value="5" class="setpoint-input">
+                        <div class="sl-row"><label for="spMistOn"><i aria-hidden="true" data-lucide="wind"></i> Mist ON</label></div>
+                        <input type="number" id="spMistOn" name="sp_mist_on" inputmode="decimal" autocomplete="off" value="5" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="wind"></i> Mist OFF</span></div>
-                        <input type="number" id="spMistOff" value="10" class="setpoint-input">
+                        <div class="sl-row"><label for="spMistOff"><i aria-hidden="true" data-lucide="wind"></i> Mist OFF</label></div>
+                        <input type="number" id="spMistOff" name="sp_mist_off" inputmode="decimal" autocomplete="off" value="10" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="pipette"></i> Murni ON</span></div>
-                        <input type="number" id="spMurniOn" value="5" class="setpoint-input">
+                        <div class="sl-row"><label for="spMurniOn"><i aria-hidden="true" data-lucide="pipette"></i> Murni ON</label></div>
+                        <input type="number" id="spMurniOn" name="sp_murni_on" inputmode="decimal" autocomplete="off" value="5" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="pipette"></i> Murni OFF</span></div>
-                        <input type="number" id="spMurniOff" value="10" class="setpoint-input">
+                        <div class="sl-row"><label for="spMurniOff"><i aria-hidden="true" data-lucide="pipette"></i> Murni OFF</label></div>
+                        <input type="number" id="spMurniOff" name="sp_murni_off" inputmode="decimal" autocomplete="off" value="10" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="flask-conical"></i> Nutrisi ON</span></div>
-                        <input type="number" id="spNutrisiOn" value="5" class="setpoint-input">
+                        <div class="sl-row"><label for="spNutrisiOn"><i aria-hidden="true" data-lucide="flask-conical"></i> Nutrisi ON</label></div>
+                        <input type="number" id="spNutrisiOn" name="sp_nutrisi_on" inputmode="decimal" autocomplete="off" value="5" class="setpoint-input">
                     </div>
                     <div class="sl-group">
-                        <div class="sl-row"><span><i data-lucide="flask-conical"></i> Nutrisi OFF</span></div>
-                        <input type="number" id="spNutrisiOff" value="10" class="setpoint-input">
+                        <div class="sl-row"><label for="spNutrisiOff"><i aria-hidden="true" data-lucide="flask-conical"></i> Nutrisi OFF</label></div>
+                        <input type="number" id="spNutrisiOff" name="sp_nutrisi_off" inputmode="decimal" autocomplete="off" value="10" class="setpoint-input">
                     </div>
 
                     <!-- SP Nutrisi -->
                     <div style="grid-column: 1 / -1; margin-top: 15px; margin-bottom: -5px;"><strong
-                            style="color:var(--text-muted)"><i data-lucide="calendar"></i> Setpoint Jadwal
+                            style="color:var(--text-muted)"><i aria-hidden="true" data-lucide="calendar"></i> Setpoint Jadwal
                             Nutrisi</strong></div>
                     <div class="sl-group" style="grid-column: 1 / -1;">
-                        <div class="sl-row" style="margin-bottom: 8px;"><span>Hari Penyiraman</span></div>
+                        <fieldset class="day-fieldset"><legend class="sl-row" style="margin-bottom: 8px;">Hari Penyiraman</legend>
                         <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 15px; font-size: 0.9rem;">
                             <label><input type="checkbox" id="spSenin" class="nutrisi-hari"> Senin</label>
                             <label><input type="checkbox" id="spSelasa" class="nutrisi-hari"> Selasa</label>
@@ -855,20 +875,20 @@
                             <label><input type="checkbox" id="spJumat" class="nutrisi-hari"> Jumat</label>
                             <label><input type="checkbox" id="spSabtu" class="nutrisi-hari"> Sabtu</label>
                             <label><input type="checkbox" id="spMinggu" class="nutrisi-hari"> Minggu</label>
-                        </div>
-                        <div class="sl-row"><span><i data-lucide="clock"></i> Jam Penyiraman (0-23)</span></div>
-                        <input type="number" id="spJamNutrisi" min="0" max="23" value="8" class="setpoint-input">
+                        </div></fieldset>
+                        <div class="sl-row"><label for="spJamNutrisi"><i aria-hidden="true" data-lucide="clock"></i> Jam Penyiraman (0–23)</label></div>
+                        <input type="number" id="spJamNutrisi" name="sp_jam_nutrisi" inputmode="decimal" autocomplete="off" min="0" max="23" value="8" class="setpoint-input">
                     </div>
                 </div>
 
-                <button class="btn-action btn-accent" id="analyzeBtn" onclick="sendThresholdsToPLC()"
+                <button type="button" class="btn-action btn-accent" id="analyzeBtn" onclick="sendThresholdsToPLC()"
                     style="margin-top:28px;">
-                    <i data-lucide="radio"></i> Kirim Threshold ke PLC
+                    <i aria-hidden="true" data-lucide="radio"></i> Kirim Threshold ke PLC
                 </button>
 
-                <div class="loader-wrap" id="greenhouseLoader">
-                    <div class="spinner purple"></div>
-                    <p>Mengirim konfigurasi threshold ke MQTT PLC...</p>
+                <div class="loader-wrap" id="greenhouseLoader" role="status" aria-live="polite">
+                    <div class="spinner purple" aria-hidden="true"></div>
+                    <p>Mengirim konfigurasi threshold ke MQTT PLC…</p>
                 </div>
             </div>
         </div>
@@ -880,10 +900,9 @@
                     <div class="charts-master-container">
                         <div class="section-title"
                             style="margin-bottom:15px; margin-top: 10px; display:flex; flex-wrap: wrap; justify-content:space-between; align-items:center; gap: 10px;">
-                            <div><i data-lucide="bar-chart-2"></i> Grafik Analisis Sentral</div>
+                            <h2 class="section-title-inline"><i aria-hidden="true" data-lucide="bar-chart-2"></i> Grafik Analisis Sentral</h2>
                             <div style="display:flex; flex-wrap: wrap; gap: 10px;">
-                                <select id="timeRangeSelector"
-                                    style="padding: 6px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 13px; font-family: 'Inter', sans-serif; cursor: pointer; color: #1e293b; outline: none; font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,0.05); max-width: 100%;"
+                                <select id="timeRangeSelector" name="time_range" aria-label="Rentang waktu grafik" class="ui-select"
                                     onchange="fetchAndPopulateLogs()">
                                     <option value="1h">1 Jam Terakhir</option>
                                     <option value="3h">3 Jam Terakhir</option>
@@ -893,8 +912,7 @@
                                     <option value="1w">1 Minggu Terakhir</option>
                                     <option value="1m">1 Bulan Terakhir</option>
                                 </select>
-                                <select id="mainChartSelector"
-                                    style="padding: 6px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 13px; font-family: 'Inter', sans-serif; cursor: pointer; color: #1e293b; outline: none; font-weight: 500; min-width: 200px; max-width: 100%; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                                <select id="mainChartSelector" name="chart_type" aria-label="Jenis grafik" class="ui-select">
                                     <option value="envSuhu">Suhu Lingkungan (°C)</option>
                                     <option value="envHumid">Kelembapan Lingkungan (%)</option>
                                     <option value="envLux">Cahaya (Lux)</option>
@@ -918,10 +936,9 @@
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 12px;">
                                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                     <div style="font-weight: 700; font-size: 0.95rem; color: #1e293b; display: flex; align-items: center; gap: 8px;">
-                                        <i data-lucide="activity" style="width: 18px; height: 18px; color: var(--primary);"></i> Timeline Riwayat Operasional Aktuator (ON / OFF)
+                                        <i aria-hidden="true" data-lucide="activity" style="width: 18px; height: 18px; color: var(--primary);"></i> Timeline Riwayat Operasional Aktuator (ON / OFF)
                                     </div>
-                                    <select id="actuatorTimeRangeSelector"
-                                        style="padding: 4px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 12px; font-family: 'Inter', sans-serif; cursor: pointer; color: #1e293b; outline: none; font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"
+                                    <select id="actuatorTimeRangeSelector" name="actuator_range" aria-label="Rentang waktu timeline aktuator" class="ui-select"
                                         onchange="onActuatorTimeRangeChange(this.value)">
                                         <option value="sync">Ikuti Filter Waktu Utama</option>
                                         <option value="1h">1 Jam Terakhir</option>
@@ -943,15 +960,15 @@
                 </div>
                 <div class="table-wrap">
                     <div class="table-head-row">
-                        <span class="log-head-title"><i data-lucide="clipboard-list"></i> Riwayat Log Data Sensor</span>
+                        <span class="log-head-title"><i aria-hidden="true" data-lucide="clipboard-list"></i> Riwayat Log Data Sensor</span>
                         <div class="log-segmented-tabs" role="tablist" aria-label="Kategori Log Sensor">
-                            <button type="button" class="log-tab-btn active" data-log-tab="env" onclick="switchLogView('env')">Lingkungan</button>
-                            <button type="button" class="log-tab-btn" data-log-tab="soil" onclick="switchLogView('soil')">Tanah (Meja 1-3)</button>
-                            <button type="button" class="log-tab-btn" data-log-tab="actuator" onclick="switchLogView('actuator')">Aktuator</button>
+                            <button type="button" class="log-tab-btn active" data-log-tab="env" role="tab" aria-selected="true" aria-controls="logsTable" onclick="switchLogView('env')">Lingkungan</button>
+                            <button type="button" class="log-tab-btn" data-log-tab="soil" role="tab" aria-selected="false" aria-controls="logsTable" onclick="switchLogView('soil')">Tanah (Meja 1-3)</button>
+                            <button type="button" class="log-tab-btn" data-log-tab="actuator" role="tab" aria-selected="false" aria-controls="logsTable" onclick="switchLogView('actuator')">Aktuator</button>
                         </div>
-                        <button class="refresh-btn" onclick="fetchAndPopulateLogs()"><i data-lucide="refresh-cw"></i> Refresh</button>
+                        <button type="button" class="refresh-btn" onclick="fetchAndPopulateLogs()"><i aria-hidden="true" data-lucide="refresh-cw"></i> Muat Ulang</button>
                     </div>
-                    <div class="log-summary-strip" id="logSummaryStrip"></div>
+                    <div class="log-summary-strip num" id="logSummaryStrip"></div>
                     <div class="table-scroll">
                         <table id="logsTable">
                             <thead id="logsTableHead"></thead>
@@ -964,42 +981,42 @@
 
         <!-- MAC DOCK NAVIGATION -->
         <div class="dock-footer-bg"></div>
-        <nav class="mac-dock" id="macDock">
-            <div class="dock-item" onclick="switchTab('greenhouse')">
-                <i data-lucide="thermometer"></i>
-                <span class="dock-tooltip">Monitoring</span>
+        <nav class="mac-dock" id="macDock" aria-label="Navigasi utama">
+            <button type="button" class="dock-item" data-tab="greenhouse" onclick="switchTab('greenhouse')" aria-label="Monitoring">
+                <i aria-hidden="true" data-lucide="thermometer"></i>
+                <span class="dock-tooltip" aria-hidden="true">Monitoring</span>
+            </button>
+            <button type="button" class="dock-item" data-tab="control" onclick="switchTab('control')" aria-label="Aktuator">
+                <i aria-hidden="true" data-lucide="zap"></i>
+                <span class="dock-tooltip" aria-hidden="true">Aktuator</span>
+            </button>
+            <button type="button" class="dock-item" data-tab="diagnose" onclick="switchTab('diagnose')" aria-label="Dokter AI">
+                <i aria-hidden="true" data-lucide="camera"></i>
+                <span class="dock-tooltip" aria-hidden="true">Dokter AI</span>
+            </button>
+            <button type="button" class="dock-item" data-tab="simconfig" id="dockBtn-simconfig" onclick="switchTab('simconfig')" aria-label="Threshold" style="display: none;">
+                <i aria-hidden="true" data-lucide="settings"></i>
+                <span class="dock-tooltip" aria-hidden="true">Threshold</span>
+            </button>
+            <button type="button" class="dock-item" data-tab="logger" onclick="switchTab('logger')" aria-label="Data Logger">
+                <i aria-hidden="true" data-lucide="bar-chart-2"></i>
+                <span class="dock-tooltip" aria-hidden="true">Data Logger</span>
+            </button>
+            <div aria-hidden="true" style="width: 1px; height: 30px; background: rgba(0,0,0,0.1); margin: 0 4px; align-self: center;">
             </div>
-            <div class="dock-item" onclick="switchTab('control')">
-                <i data-lucide="zap"></i>
-                <span class="dock-tooltip">Aktuator</span>
-            </div>
-            <div class="dock-item" onclick="switchTab('diagnose')">
-                <i data-lucide="camera"></i>
-                <span class="dock-tooltip">Dokter AI</span>
-            </div>
-            <div class="dock-item" id="dockBtn-simconfig" onclick="switchTab('simconfig')" style="display: none;">
-                <i data-lucide="settings"></i>
-                <span class="dock-tooltip">Threshold</span>
-            </div>
-            <div class="dock-item" onclick="switchTab('logger')">
-                <i data-lucide="bar-chart-2"></i>
-                <span class="dock-tooltip">Data Logger</span>
-            </div>
-            <div style="width: 1px; height: 30px; background: rgba(0,0,0,0.1); margin: 0 4px; align-self: center;">
-            </div>
-            <div class="dock-item" onclick="toggleDarkMode()">
-                <i data-lucide="moon" id="darkModeIcon"></i>
-                <span class="dock-tooltip">Dark Mode</span>
-            </div>
+            <button type="button" class="dock-item" id="darkModeBtn" onclick="toggleDarkMode()" aria-label="Mode gelap" aria-pressed="false">
+                <i aria-hidden="true" data-lucide="moon" id="darkModeIcon"></i>
+                <span class="dock-tooltip" aria-hidden="true">Dark Mode</span>
+            </button>
         </nav>
 
-    </div><!-- .main-wrapper -->
+    </main><!-- .main-wrapper -->
 
-    <div class="footer">©2026 OrchiCare AI · Smart Greenhouse Monitoring System
-    </div>
+    <footer class="footer"><span translate="no">©2026 OrchidCare AI</span> · Smart Greenhouse Monitoring System
+    </footer>
 
     <!-- â•â•â•â•â•â•â•â•â•â•â• JAVASCRIPT â•â•â•â•â•â•â•â•â•â•â• -->
-    <script src="/static/app.js?v=20261216a"></script>
+    <script src="/static/app.js?v=20261216b"></script>
 
     <!-- MODAL DETAIL SENSOR PERMEJA -->
     <div class="soil-modal-overlay" id="soilDetailModal" role="dialog" aria-modal="true" aria-labelledby="soilModalTitle">
@@ -1008,12 +1025,12 @@
                 <h2 class="soil-modal-title" id="soilModalTitle">Meja 1 - Detail Sensor</h2>
                 <div class="soil-modal-actions">
                     <div class="soil-segmented-tabs" role="tablist" aria-label="Pilih Meja">
-                        <button type="button" class="soil-tab-btn" data-soil-tab="1" role="tab">Meja 1</button>
-                        <button type="button" class="soil-tab-btn" data-soil-tab="2" role="tab">Meja 2</button>
-                        <button type="button" class="soil-tab-btn" data-soil-tab="3" role="tab">Meja 3</button>
+                        <button type="button" class="soil-tab-btn" data-soil-tab="1" role="tab" aria-selected="false" aria-controls="soilModalMiniGrid">Meja 1</button>
+                        <button type="button" class="soil-tab-btn" data-soil-tab="2" role="tab" aria-selected="false" aria-controls="soilModalMiniGrid">Meja 2</button>
+                        <button type="button" class="soil-tab-btn" data-soil-tab="3" role="tab" aria-selected="false" aria-controls="soilModalMiniGrid">Meja 3</button>
                     </div>
                     <button type="button" class="soil-modal-close" id="soilModalCloseBtn" aria-label="Tutup modal detail">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                     </button>
                 </div>
             </header>
@@ -1021,6 +1038,7 @@
                 <div class="soil-mini-grid" id="soilModalMiniGrid"></div>
                 <div class="soil-table-wrap">
                     <table class="soil-summary-table">
+                        <caption class="sr-only">Ringkasan sensor per titik</caption>
                         <thead>
                             <tr><th>Sensor</th><th>Moisture (%)</th><th>Suhu (&deg;C)</th><th>pH</th></tr>
                         </thead>
@@ -1029,7 +1047,7 @@
                 </div>
             </div>
             <footer class="soil-modal-footer">
-                <span id="soilModalUpdatedAt">Update terakhir: --:--:--</span>
+                <span id="soilModalUpdatedAt" class="num">Update terakhir: --:--:--</span>
                 <span id="soilModalActiveCount">0/4 sensor aktif</span>
             </footer>
         </div>

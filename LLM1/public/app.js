@@ -39,6 +39,12 @@
         }
 
         /* â”€â”€ Tab Switch â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+        function safeMarkdown(text) {
+            const html = (typeof marked !== 'undefined') ? marked.parse(text) : String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            return (typeof DOMPurify !== 'undefined') ? DOMPurify.sanitize(html) : html;
+        }
+        const numFmt = (v, d = 1) => (typeof v === 'number') ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: d }).format(v) : v;
+
         function switchTab(id) {
             document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -47,7 +53,7 @@
             const targetBtn = document.getElementById('tabBtn-' + id);
             if (targetTab) {
                 targetTab.classList.add('active');
-                if (typeof gsap !== 'undefined') {
+                if (typeof gsap !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                     gsap.fromTo(targetTab, 
                         { opacity: 0, y: 15 }, 
                         { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }
@@ -63,6 +69,11 @@
             // Tutup burger menu di layar smartphone setelah memilih tab
             toggleMobileMenu(false);
 
+            document.querySelectorAll('.dock-item[data-tab]').forEach(d => {
+                if (d.dataset.tab === id) d.setAttribute('aria-current', 'page'); else d.removeAttribute('aria-current');
+            });
+            if (history.replaceState) history.replaceState(null, '', '#' + id);
+
             if (id === 'logger') fetchAndPopulateLogs();
         }
 
@@ -73,6 +84,8 @@
             actuatorMode = mode;
             document.getElementById('btnModeAuto').classList.toggle('active', mode === 'auto');
             document.getElementById('btnModeManual').classList.toggle('active', mode === 'manual');
+            document.getElementById('btnModeAuto').setAttribute('aria-pressed', String(mode === 'auto'));
+            document.getElementById('btnModeManual').setAttribute('aria-pressed', String(mode === 'manual'));
             
             const gridContainer = document.getElementById('actuatorsGridContainer');
             if (gridContainer) {
@@ -205,7 +218,7 @@
             const file = e.target.files && e.target.files[0];
             if (!file) return;
             if (!file.type.match('image.*')) {
-                Swal.fire({icon: 'error', title: 'Oops...', text: 'Pilih file gambar yang valid (JPEG, PNG, atau WebP)'});
+                Swal.fire({icon: 'error', title: 'Format Tidak Didukung', text: 'Pilih ulang file berformat JPEG, PNG, atau WebP.'});
                 return;
             }
             const reader = new FileReader();
@@ -298,7 +311,9 @@
                         const delBtn = document.createElement('button');
                         delBtn.className = 'chat-delete-btn';
                         delBtn.title = 'Hapus riwayat';
-                        delBtn.innerHTML = '<i data-lucide="trash-2"></i>';
+            delBtn.type = 'button';
+            delBtn.setAttribute('aria-label', 'Hapus riwayat chat');
+                        delBtn.innerHTML = '<i aria-hidden="true" data-lucide="trash-2"></i>';
                         delBtn.onclick = (e) => {
                             e.stopPropagation();
                             deleteChatHistory(chat.session_id);
@@ -357,7 +372,7 @@
             document.querySelectorAll('.recent-item').forEach(el => el.classList.remove('active'));
             loadRecentChats();
 
-            document.getElementById('chatMessages').innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:0.85rem; margin-top:20px;">Memuat riwayat chat...</div>';
+            document.getElementById('chatMessages').innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:0.85rem; margin-top:20px;">Memuat riwayat chat…</div>';
             try {
                 const res = await fetch(`/chat-history/${sessionId}`);
                 const data = await res.json();
@@ -461,13 +476,15 @@
                 // Frontend Typewriter Effect
                 let i = 0;
                 let currentText = "";
+                el.setAttribute('aria-busy', 'true');
                 const typeInterval = setInterval(() => {
                     currentText += responseText.charAt(i);
-                    el.innerHTML = (typeof marked !== 'undefined') ? marked.parse(currentText) : currentText;
+                    el.innerHTML = safeMarkdown(currentText);
                     msgs.scrollTop = msgs.scrollHeight;
                     i++;
                     if (i >= responseText.length) {
                         clearInterval(typeInterval);
+                        el.removeAttribute('aria-busy');
                     }
                 }, 10); // 10ms per char is very fast and smooth
 
@@ -1373,9 +1390,9 @@
                 if (res.ok) {
                     const data = await res.json();
                     const current = data.current;
-                    document.getElementById('wTemp').innerHTML = '<i data-lucide="thermometer"></i> ' + current.temperature_2m + '&deg;C';
-                    document.getElementById('wWind').innerHTML = '<i data-lucide="wind"></i> ' + current.wind_speed_10m + ' km/h';
-                    document.getElementById('wHumid').innerHTML = '<i data-lucide="droplet"></i> ' + current.relative_humidity_2m + '%';
+                    document.getElementById('wTemp').innerHTML = '<i data-lucide="thermometer"></i> ' + numFmt(current.temperature_2m) + '&deg;C';
+                    document.getElementById('wWind').innerHTML = '<i data-lucide="wind"></i> ' + numFmt(current.wind_speed_10m) + '&nbsp;km/h';
+                    document.getElementById('wHumid').innerHTML = '<i data-lucide="droplet"></i> ' + numFmt(current.relative_humidity_2m, 0) + '%';
                     if (typeof lucide !== 'undefined') lucide.createIcons();
                 } else {
                     console.error("Open-Meteo Error:", res.status);
@@ -1512,7 +1529,7 @@
         const maxScale = 1.4;
         const proximity = 120; // Radius sensor kursor
 
-        if (macDock && typeof gsap !== 'undefined') {
+        if (macDock && typeof gsap !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             let isTicking = false;
             macDock.addEventListener('mousemove', (e) => {
                 if (!isTicking) {
@@ -1583,10 +1600,13 @@ function applyDarkMode(isDark) {
     if (isDark) {
         root.classList.add('dark-theme');
         if(icon) icon.setAttribute('data-lucide', 'sun');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0f172a');
     } else {
         root.classList.remove('dark-theme');
         if(icon) icon.setAttribute('data-lucide', 'moon');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#f4f7f2');
     }
+    document.getElementById('darkModeBtn')?.setAttribute('aria-pressed', String(isDark));
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
@@ -1604,8 +1624,8 @@ if (localStorage.getItem('orchid_dark_mode') === 'true') {
 
 async function testTelegramAlert() {
     Swal.fire({
-        title: 'Mengirim Test...',
-        text: 'Menghubungi server Telegram...',
+        title: 'Mengirim Test…',
+        text: 'Menghubungi server Telegram…',
         allowOutsideClick: false,
         didOpen: () => { Swal.showLoading(); }
     });
@@ -1885,6 +1905,23 @@ async function hydrateSoilHistory1h() {
         console.warn('Skip 1h soil history hydration:', e);
     }
 }
+
+document.addEventListener('click', (e) => {
+    const t = e.target.closest('.log-tab-btn');
+    if (!t) return;
+    document.querySelectorAll('.log-tab-btn').forEach(b => b.setAttribute('aria-selected', String(b === t)));
+});
+document.addEventListener('keydown', (e) => {
+    const tab = e.target.closest?.('[role="tab"]');
+    if (!tab || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    const tabs = [...tab.parentElement.querySelectorAll('[role="tab"]')];
+    const next = tabs[(tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    next.focus(); next.click();
+});
+window.addEventListener('DOMContentLoaded', () => {
+    const h = location.hash.slice(1);
+    if (h && document.getElementById(h + '-tab') && h !== 'simconfig') switchTab(h);
+});
 
 function initSoilUI() {
     soilState.meja.forEach(renderCard);
