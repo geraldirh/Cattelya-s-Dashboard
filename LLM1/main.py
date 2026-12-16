@@ -159,8 +159,10 @@ latest_telemetry = {
 
 # Konfigurasi Validasi, TTL (5 menit), dan Alert Telegram Sensor Soil 1-12
 SENSOR_TTL_SECONDS = 300
-SENSOR_ALERT_COOLDOWN = 7200  # Anti-spam: ulangi alert maksimal tiap 2 jam jika masih mati
+SENSOR_ALERT_COOLDOWN = 7200  # Anti-spam: ulangi alert maksimal tiap 2 jam
+SENSOR_RECOVERY_COOLDOWN = 1800  # Anti-spam: jeda minimal 30 menit antar notifikasi pemulihan
 CHANNEL_FAULT_STREAK_LIMIT = 3  # Minimal 3 paket error berturut-turut sebelum alert parameter rusak
+CHANNEL_RECOVERY_STREAK_LIMIT = 5  # Minimal 5 paket valid berturut-turut sebelum dianggap pulih
 
 SOIL_CHANNEL_BOUNDS = {
     "suhu": (10.0, 50.0, "Suhu", "C"),
@@ -173,15 +175,17 @@ soil_sensor_health = {
         "ever_seen": False,
         "last_valid_ts": 0.0,
         "channels": {
-            "suhu": {"val": None, "ts": 0.0, "bad_streak": 0, "last_bad": None},
-            "moisture": {"val": None, "ts": 0.0, "bad_streak": 0, "last_bad": None},
-            "ph": {"val": None, "ts": 0.0, "bad_streak": 0, "last_bad": None},
+            "suhu": {"val": None, "ts": 0.0, "bad_streak": 0, "good_streak": 0, "last_bad": None},
+            "moisture": {"val": None, "ts": 0.0, "bad_streak": 0, "good_streak": 0, "last_bad": None},
+            "ph": {"val": None, "ts": 0.0, "bad_streak": 0, "good_streak": 0, "last_bad": None},
         },
     }
     for i in range(1, 13)
 }
 first_meja_mqtt_ts = 0.0
-active_sensor_alerts: dict[str, float] = {}
+active_sensor_alerts: set[str] = set()
+sensor_alert_last_sent: dict[str, float] = {}
+sensor_recovery_last_sent: dict[str, float] = {}
 telemetry_version = 0
 
 def is_valid_soil_channel(ch_name: str, val) -> bool:
@@ -595,10 +599,12 @@ def on_mqtt_message(client, userdata, msg):
                             ch_state["val"] = val
                             ch_state["ts"] = now_s
                             ch_state["bad_streak"] = 0
+                            ch_state["good_streak"] = ch_state.get("good_streak", 0) + 1
                             ch_state["last_bad"] = None
                             any_ch_valid = True
                         else:
                             ch_state["bad_streak"] += 1
+                            ch_state["good_streak"] = 0
                             ch_state["last_bad"] = val
                     if any_ch_valid:
                         h["ever_seen"] = True
@@ -786,6 +792,14 @@ def _wib_now_str() -> str:
     now_wib = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=7)
     return now_wib.strftime("%d-%m-%Y %H:%M:%S WIB")
 
+def _can_send_alert(key: str, now_s: float) -> bool:
+    last_sent = sensor_alert_last_sent.get(key)
+    return last_sent is None or (now_s - last_sent) >= SENSOR_ALERT_COOLDOWN
+
+def _can_send_recovery(key: str, now_s: float) -> bool:
+    last_rec = sensor_recovery_last_sent.get(key)
+    return last_rec is None or (now_s - last_rec) >= SENSOR_RECOVERY_COOLDOWN
+
 def _evaluate_sensor_health_alerts(now_s: float) -> tuple[list[str], list[str]]:
     new_alerts: list[str] = []
     recoveries: list[str] = []
@@ -793,16 +807,18 @@ def _evaluate_sensor_health_alerts(now_s: float) -> tuple[list[str], list[str]]:
     last_upd = latest_telemetry.get("last_update", 0)
     # 1. Cek status PLC / Gateway MQTT utama
     if last_upd > 0 and (now_s - last_upd) > SENSOR_TTL_SECONDS:
-        last_sent = active_sensor_alerts.get("plc_offline")
-        if last_sent is None or (now_s - last_sent) >= SENSOR_ALERT_COOLDOWN:
+        if _can_send_alert("plc_offline", now_s):
             mins = int((now_s - last_upd) // 60)
             new_alerts.append(f"- Gateway PLC / MQTT: Tidak mengirim data selama {mins} menit")
-            active_sensor_alerts["plc_offline"] = now_s
+            active_sensor_alerts.add("plc_offline")
+            sensor_alert_last_sent["plc_offline"] = now_s
         return new_alerts, recoveries
     else:
         if "plc_offline" in active_sensor_alerts and last_upd > 0 and (now_s - last_upd) <= 60:
-            del active_sensor_alerts["plc_offline"]
-            recoveries.append("- Gateway PLC / MQTT kembali terhubung")
+            active_sensor_alerts.discard("plc_offline")
+            if _can_send_recovery("plc_offline", now_s):
+                recoveries.append("- Gateway PLC / MQTT kembali terhubung")
+                sensor_recovery_last_sent["plc_offline"] = now_s
 
     # Jika topik meja belum pernah masuk sama sekali, tunda pengecekan per-probe
     if first_meja_mqtt_ts == 0.0:
@@ -827,8 +843,7 @@ def _evaluate_sensor_health_alerts(now_s: float) -> tuple[list[str], list[str]]:
         )
 
         if ttl_expired or all_channels_faulty or never_seen_timeout:
-            last_sent = active_sensor_alerts.get(dead_key)
-            if last_sent is None or (now_s - last_sent) >= SENSOR_ALERT_COOLDOWN:
+            if _can_send_alert(dead_key, now_s):
                 if ttl_expired:
                     mins = int((now_s - h["last_valid_ts"]) // 60)
                     reason = f"Sensor mati / tidak ada data valid selama {mins} menit"
@@ -837,13 +852,17 @@ def _evaluate_sensor_health_alerts(now_s: float) -> tuple[list[str], list[str]]:
                 else:
                     reason = "Sensor tidak mengirim data > 5 menit"
                 new_alerts.append(f"- Meja {meja_num} / SOIL {s_num}: {reason}")
-                active_sensor_alerts[dead_key] = now_s
+                active_sensor_alerts.add(dead_key)
+                sensor_alert_last_sent[dead_key] = now_s
             continue
 
-        # Pemulihan dari kondisi mati total
-        if dead_key in active_sensor_alerts and h["ever_seen"] and (now_s - h["last_valid_ts"]) <= 60:
-            del active_sensor_alerts[dead_key]
-            recoveries.append(f"- Meja {meja_num} / SOIL {s_num} kembali aktif")
+        # Pemulihan dari kondisi mati total (butuh minimal CHANNEL_RECOVERY_STREAK_LIMIT paket valid beruntun)
+        any_ch_recovered = any(ch[k].get("good_streak", 0) >= CHANNEL_RECOVERY_STREAK_LIMIT for k in ("suhu", "moisture", "ph"))
+        if dead_key in active_sensor_alerts and h["ever_seen"] and (now_s - h["last_valid_ts"]) <= 60 and any_ch_recovered:
+            active_sensor_alerts.discard(dead_key)
+            if _can_send_recovery(dead_key, now_s):
+                recoveries.append(f"- Meja {meja_num} / SOIL {s_num} kembali aktif")
+                sensor_recovery_last_sent[dead_key] = now_s
 
         # Cek kerusakan sebagian parameter (misal Suhu=0 atau Moisture negatif 3x berturut-turut)
         faulty_parts = []
@@ -855,14 +874,20 @@ def _evaluate_sensor_health_alerts(now_s: float) -> tuple[list[str], list[str]]:
                 faulty_parts.append(f"{label} ({bad_str})")
 
         if faulty_parts:
-            last_sent = active_sensor_alerts.get(err_key)
-            if last_sent is None or (now_s - last_sent) >= SENSOR_ALERT_COOLDOWN:
+            if _can_send_alert(err_key, now_s):
                 new_alerts.append(f"- Meja {meja_num} / SOIL {s_num}: Pembacaan tidak valid pada {', '.join(faulty_parts)}")
-                active_sensor_alerts[err_key] = now_s
+                active_sensor_alerts.add(err_key)
+                sensor_alert_last_sent[err_key] = now_s
         else:
-            if err_key in active_sensor_alerts and all(ch[k]["bad_streak"] == 0 for k in ("suhu", "moisture", "ph")):
-                del active_sensor_alerts[err_key]
-                recoveries.append(f"- Meja {meja_num} / SOIL {s_num} (parameter kembali normal)")
+            all_ch_recovered = all(
+                ch[k]["bad_streak"] == 0 and ch[k].get("good_streak", 0) >= CHANNEL_RECOVERY_STREAK_LIMIT
+                for k in ("suhu", "moisture", "ph")
+            )
+            if err_key in active_sensor_alerts and all_ch_recovered:
+                active_sensor_alerts.discard(err_key)
+                if _can_send_recovery(err_key, now_s):
+                    recoveries.append(f"- Meja {meja_num} / SOIL {s_num} (parameter kembali normal)")
+                    sensor_recovery_last_sent[err_key] = now_s
 
     return new_alerts, recoveries
 
