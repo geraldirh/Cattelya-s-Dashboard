@@ -538,7 +538,7 @@
                 updateGauge('cAirHumid', 'vAirHumid', vals.air_humidity, 20, 100, '%');
                 updateGauge('cTDS', 'vTDS', vals.tds, 0, 600, '');
                 updateGauge('cLuxGauge', 'vLux', vals.lux, 0, 10000, '');
-                if (typeof updateSoilCardsFromTelemetry === "function") updateSoilCardsFromTelemetry(vals);
+                if (typeof updateSoilCardsFromTelemetry === "function") updateSoilCardsFromTelemetry({ ...vals, plc_online: true });
 
                 // AI summary
                 document.getElementById('resAir').innerText = data.status_udara || 'â€”';
@@ -737,7 +737,7 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error();
                 lastLogsFetchAt = Date.now();
-                const logs = data.logs;
+                const logs = Array.isArray(data.logs) ? data.logs : [];
                 const tableData = data.table_logs || [...logs].reverse();
                 cachedTableLogs = tableData;
                 renderLogTableView(tableData, silent);
@@ -1245,49 +1245,58 @@
 
         function setMetricText(id, value, unit) {
             const el = document.getElementById(id);
-            if (el) {
-                const num = parseFloat(value);
-                if (!isNaN(num)) {
-                    const formatted = (num % 1 !== 0) ? num.toFixed(1) : num;
-                    el.innerText = formatted + (unit || '');
-                } else {
-                    el.innerText = value + (unit || '');
-                }
+            if (!el) return;
+            if (value === null || value === undefined || value === '' || Number.isNaN(parseFloat(value))) {
+                el.innerText = '--';
+                return;
             }
+            const num = parseFloat(value);
+            const formatted = (num % 1 !== 0) ? num.toFixed(1) : num;
+            el.innerText = formatted + (unit || '');
         }
 
         function updateGauge(circleId, textId, value, min, max, unit, decimals = null) {
             const circle = document.getElementById(circleId);
             const textEl = document.getElementById(textId);
+            const isNullish = (value === null || value === undefined || value === '' || Number.isNaN(parseFloat(value)));
+
+            if (isNullish) {
+                if (typeof gsap !== 'undefined' && textEl && textEl._gsapTarget) {
+                    gsap.killTweensOf(textEl._gsapTarget);
+                    textEl._gsapTarget = null;
+                }
+                if (textEl) textEl.innerText = '--';
+                if (circle) circle.style.strokeDasharray = `0 ${GAUGE_CIRCUMFERENCE}`;
+                return;
+            }
+
             const num = parseFloat(value);
-
             if (textEl) {
-                if (!isNaN(num)) {
-                    const formatVal = (v) => {
-                        if (decimals !== null) return v.toFixed(decimals);
-                        return (num % 1 !== 0) ? v.toFixed(2) : Math.round(v);
-                    };
+                const formatVal = (v) => {
+                    if (decimals !== null) return v.toFixed(decimals);
+                    return (num % 1 !== 0) ? v.toFixed(2) : Math.round(v);
+                };
 
-                    if (typeof gsap !== 'undefined') {
-                        const currentVal = parseFloat(textEl.innerText) || 0;
-                        const targetObj = { val: currentVal };
-                        gsap.to(targetObj, {
-                            val: num,
-                            duration: 1.2,
-                            ease: "power2.out",
-                            onUpdate: function() {
-                                textEl.innerText = formatVal(targetObj.val) + (unit || '');
-                            }
-                        });
-                    } else {
-                        textEl.innerText = formatVal(num) + (unit || '');
-                    }
+                if (typeof gsap !== 'undefined') {
+                    if (textEl._gsapTarget) gsap.killTweensOf(textEl._gsapTarget);
+                    const parsedCur = parseFloat(textEl.innerText);
+                    const startVal = Number.isNaN(parsedCur) ? num : parsedCur;
+                    const targetObj = { val: startVal };
+                    textEl._gsapTarget = targetObj;
+                    gsap.to(targetObj, {
+                        val: num,
+                        duration: 1.2,
+                        ease: "power2.out",
+                        onUpdate: function() {
+                            textEl.innerText = formatVal(targetObj.val) + (unit || '');
+                        }
+                    });
                 } else {
-                    textEl.innerText = value;
+                    textEl.innerText = formatVal(num) + (unit || '');
                 }
             }
 
-            if (circle && !isNaN(num)) {
+            if (circle) {
                 const clamped = Math.min(Math.max(num, min), max);
                 const percent = (clamped - min) / (max - min);
                 const strokeDash = (percent * GAUGE_CIRCUMFERENCE).toFixed(1);
@@ -1309,12 +1318,11 @@
             // Render recent chats
             loadRecentChats();
 
-            // Inisialisasi awal nilai gauge
-            updateGauge('cAirTemp', 'vAirTemp', 25.0, 15, 45, '°C');
-            updateGauge('cAirHumid', 'vAirHumid', 74, 20, 100, '%');
-            updateGauge('cLuxGauge', 'vLux', 4500, 0, 10000, '');
-
-            updateGauge('cTDS', 'vTDS', 210, 0, 600, '');
+            // Inisialisasi awal nilai gauge kosong hingga data live diterima
+            updateGauge('cAirTemp', 'vAirTemp', null, 15, 45, '°C');
+            updateGauge('cAirHumid', 'vAirHumid', null, 20, 100, '%');
+            updateGauge('cLuxGauge', 'vLux', null, 0, 10000, '');
+            updateGauge('cTDS', 'vTDS', null, 0, 600, '');
 
             // Real-time SSE push dengan fallback polling saat SSE terputus
             fetchRealTimeTelemetry();
@@ -1385,7 +1393,7 @@
                     // Cek status koneksi PLC (online jika menerima MQTT dalam 5 menit terakhir / 300 detik)
                     const nowSec = Date.now() / 1000;
                     const lastUpdate = data.last_update || 0;
-                    const isOnline = lastUpdate > 0 && (nowSec - lastUpdate) < 300;
+                    const isOnline = data.plc_online !== undefined ? Boolean(data.plc_online) : (lastUpdate > 0 && (nowSec - lastUpdate) < 300);
                     const plcEl = document.getElementById('plcStatus');
                     const plcText = document.getElementById('plcStatusText');
 
@@ -1399,12 +1407,20 @@
                         }
                     }
 
-                    // Lingkungan, Cahaya & Kualitas Toren Nutrisi
-                    updateGauge('cAirTemp', 'vAirTemp', data.air_temperature, 15, 45, '°C');
-                    updateGauge('cAirHumid', 'vAirHumid', data.air_humidity, 20, 100, '%');
-                    const luxVal = (data.lux !== undefined && data.lux !== null) ? Number(data.lux) : (data.solar != null ? Number(data.solar) : 0);
-                    updateGauge('cLuxGauge', 'vLux', luxVal, 0, 10000, '');
-                    updateGauge('cTDS', 'vTDS', data.tds || 210, 0, 600, '');
+                    // Lingkungan, Cahaya & Kualitas Toren Nutrisi (-- jika PLC offline atau belum ada data)
+                    if (!isOnline) {
+                        updateGauge('cAirTemp', 'vAirTemp', null, 15, 45, '°C');
+                        updateGauge('cAirHumid', 'vAirHumid', null, 20, 100, '%');
+                        updateGauge('cLuxGauge', 'vLux', null, 0, 10000, '');
+                        updateGauge('cTDS', 'vTDS', null, 0, 600, '');
+                    } else {
+                        updateGauge('cAirTemp', 'vAirTemp', data.air_temperature, 15, 45, '°C');
+                        updateGauge('cAirHumid', 'vAirHumid', data.air_humidity, 20, 100, '%');
+                        const luxVal = (data.lux !== undefined && data.lux !== null) ? Number(data.lux) : (data.solar != null ? Number(data.solar) : null);
+                        updateGauge('cLuxGauge', 'vLux', luxVal, 0, 10000, '');
+                        const tdsVal = (data.tds !== undefined && data.tds !== null) ? Number(data.tds) : null;
+                        updateGauge('cTDS', 'vTDS', tdsVal, 0, 600, '');
+                    }
 
                     if (typeof updateSoilCardsFromTelemetry === "function") updateSoilCardsFromTelemetry(data);
 
@@ -1608,10 +1624,11 @@ async function testTelegramAlert() {
 
 // === SENSOR SOIL PERMEJA (3 CARDS + DETAIL MODAL) ===
 const soilState = {
+    plcOnline: false,
     meja: [
-        { id: 1, nama: 'MEJA 1', history: [], sensors: [1,2,3,4].map(i => ({ id: i, nama: `SOIL ${i}`, moisture: null, suhu: null, ph: null, timestamp: 0, online: false })) },
-        { id: 2, nama: 'MEJA 2', history: [], sensors: [5,6,7,8].map(i => ({ id: i, nama: `SOIL ${i}`, moisture: null, suhu: null, ph: null, timestamp: 0, online: false })) },
-        { id: 3, nama: 'MEJA 3', history: [], sensors: [9,10,11,12].map(i => ({ id: i, nama: `SOIL ${i}`, moisture: null, suhu: null, ph: null, timestamp: 0, online: false })) }
+        { id: 1, nama: 'MEJA 1', mainMoisture: null, mainSuhu: null, mainPh: null, mainTimestamp: 0, history: [], sensors: [1,2,3,4].map(i => ({ id: i, nama: `SOIL ${i}`, moisture: null, suhu: null, ph: null, timestamp: 0, online: false })) },
+        { id: 2, nama: 'MEJA 2', mainMoisture: null, mainSuhu: null, mainPh: null, mainTimestamp: 0, history: [], sensors: [5,6,7,8].map(i => ({ id: i, nama: `SOIL ${i}`, moisture: null, suhu: null, ph: null, timestamp: 0, online: false })) },
+        { id: 3, nama: 'MEJA 3', mainMoisture: null, mainSuhu: null, mainPh: null, mainTimestamp: 0, history: [], sensors: [9,10,11,12].map(i => ({ id: i, nama: `SOIL ${i}`, moisture: null, suhu: null, ph: null, timestamp: 0, online: false })) }
     ],
     activeModalMejaId: null,
     lastFocused: null,
@@ -1644,29 +1661,60 @@ function renderCard(meja) {
     const card = document.getElementById(`soil-card-meja-${meja.id}`);
     if (!card) return;
     const stats = calcAverage(meja.sensors);
-    const mVal = meja.mainMoisture !== undefined ? Number(meja.mainMoisture) : (stats.moisture ?? 0);
-    const sVal = meja.mainSuhu !== undefined ? Number(meja.mainSuhu) : (stats.suhu ?? 0);
-    const pVal = meja.mainPh !== undefined ? Number(meja.mainPh) : (stats.ph ?? 0);
+    const isPlcOnline = Boolean(soilState.plcOnline);
+    const mVal = isPlcOnline ? (meja.mainMoisture ?? stats.moisture) : null;
+    const sVal = isPlcOnline ? (meja.mainSuhu ?? stats.suhu) : null;
+    const pVal = isPlcOnline ? (meja.mainPh ?? stats.ph) : null;
 
-    card.querySelector('[data-field="avg-label"]').textContent = stats.onlineCount > 0 ? `${stats.onlineCount}/4 sensor aktif` : 'Data utama MQTT';
-    card.querySelector('[data-field="moisture"]').textContent = mVal.toFixed(1);
-    card.querySelector('[data-field="suhu"]').textContent = sVal.toFixed(1);
-    card.querySelector('[data-field="ph"]').textContent = pVal.toFixed(2);
-    card.querySelector('[data-field="moisture-bar"]').style.width = `${Math.max(0, Math.min(100, mVal))}%`;
+    card.querySelector('[data-field="avg-label"]').textContent = !isPlcOnline
+        ? 'PLC Offline'
+        : (stats.onlineCount > 0 ? `${stats.onlineCount}/4 sensor aktif` : ((mVal !== null || sVal !== null || pVal !== null) ? 'Data utama MQTT' : 'Menunggu data'));
 
-    const hist = meja.history.length ? meja.history : (mVal > 0 ? [mVal] : []);
-    if (hist.length) {
+    const mEl = card.querySelector('[data-field="moisture"]');
+    const mUnitEl = card.querySelector('[data-field="moisture-unit"]');
+    const mBarEl = card.querySelector('[data-field="moisture-bar"]');
+    if (mVal !== null && !Number.isNaN(mVal)) {
+        mEl.textContent = mVal.toFixed(1);
+        if (mUnitEl) mUnitEl.textContent = '%';
+        mBarEl.style.width = `${Math.max(0, Math.min(100, mVal))}%`;
+    } else {
+        mEl.textContent = '--';
+        if (mUnitEl) mUnitEl.textContent = '';
+        mBarEl.style.width = '0%';
+    }
+
+    const sEl = card.querySelector('[data-field="suhu"]');
+    const sUnitEl = card.querySelector('[data-field="suhu-unit"]');
+    if (sVal !== null && !Number.isNaN(sVal)) {
+        sEl.textContent = sVal.toFixed(1);
+        if (sUnitEl) sUnitEl.innerHTML = '&deg;C';
+    } else {
+        sEl.textContent = '--';
+        if (sUnitEl) sUnitEl.textContent = '';
+    }
+
+    card.querySelector('[data-field="ph"]').textContent = (pVal !== null && !Number.isNaN(pVal)) ? pVal.toFixed(2) : '--';
+
+    const hist = meja.history.length ? meja.history : (mVal !== null && mVal > 0 ? [mVal] : []);
+    if (isPlcOnline && hist.length) {
         card.querySelector('[data-field="min"]').textContent = `${Math.round(Math.min(...hist))}%`;
         card.querySelector('[data-field="max"]').textContent = `${Math.round(Math.max(...hist))}%`;
         card.querySelector('[data-field="avg"]').textContent = `${Math.round(hist.reduce((a, b) => a + b, 0) / hist.length)}%`;
+    } else {
+        card.querySelector('[data-field="min"]').textContent = '--';
+        card.querySelector('[data-field="max"]').textContent = '--';
+        card.querySelector('[data-field="avg"]').textContent = '--';
     }
 
     const effTs = stats.latestTimestamp || meja.mainTimestamp || 0;
-    if (effTs > 0) {
+    const updEl = card.querySelector('[data-field="updated"]');
+    if (!isPlcOnline) {
+        updEl.textContent = 'PLC Offline';
+    } else if (effTs > 0) {
         const diffSec = Math.max(0, Math.floor((Date.now() - effTs) / 1000));
-        card.querySelector('[data-field="updated"]').textContent = diffSec < 60
-            ? `Update ${diffSec} dtk lalu`
-            : `Update ${Math.floor(diffSec / 60)} mnt lalu`;
+        updEl.textContent = diffSec < 60 ? `Update ${diffSec} dtk lalu` : `Update ${Math.floor(diffSec / 60)} mnt lalu`;
+    } else {
+        updEl.textContent = 'Menunggu data';
     }
 }
 
@@ -1762,31 +1810,51 @@ function parseNullableNumber(val) {
 
 function updateSoilCardsFromTelemetry(data) {
     const globalTs = data.last_update ? Number(data.last_update) * 1000 : 0;
+    soilState.plcOnline = data.plc_online !== undefined
+        ? Boolean(data.plc_online)
+        : Boolean(globalTs > 0 && (Date.now() - globalTs) < 300000);
+
     [1, 2, 3].forEach(idx => {
         const src = data[`meja${idx}`];
         const meja = soilState.meja[idx - 1];
-        if (!src || !meja) return;
-        if (src.kelembapan !== undefined && src.kelembapan !== null) meja.mainMoisture = Number(src.kelembapan);
-        if (src.suhu !== undefined && src.suhu !== null) meja.mainSuhu = Number(src.suhu);
-        if (src.ph !== undefined && src.ph !== null) meja.mainPh = Number(src.ph);
-        if (globalTs > 0) meja.mainTimestamp = globalTs;
-
-        if (Array.isArray(src.sensors) && src.sensors.length === 4) {
-            meja.sensors = src.sensors.map((s, i) => ({
+        if (!meja) return;
+        if (!soilState.plcOnline || !src) {
+            meja.mainMoisture = null;
+            meja.mainSuhu = null;
+            meja.mainPh = null;
+            meja.mainTimestamp = 0;
+            meja.sensors = meja.sensors.map((s, i) => ({
                 id: s.id || ((idx - 1) * 4 + i + 1),
                 nama: s.nama || `SOIL ${(idx - 1) * 4 + i + 1}`,
-                moisture: parseNullableNumber(s.moisture),
-                suhu: parseNullableNumber(s.suhu),
-                ph: parseNullableNumber(s.ph),
-                timestamp: Number(s.timestamp || 0),
-                online: Boolean(s.online)
+                moisture: null,
+                suhu: null,
+                ph: null,
+                timestamp: 0,
+                online: false
             }));
-        }
-        const stats = calcAverage(meja.sensors);
-        const histVal = meja.mainMoisture !== undefined ? meja.mainMoisture : stats.moisture;
-        if (histVal !== null && histVal > 0) {
-            meja.history.push(histVal);
-            if (meja.history.length > 60) meja.history.shift();
+        } else {
+            meja.mainMoisture = parseNullableNumber(src.kelembapan);
+            meja.mainSuhu = parseNullableNumber(src.suhu);
+            meja.mainPh = parseNullableNumber(src.ph);
+            if (globalTs > 0) meja.mainTimestamp = globalTs;
+
+            if (Array.isArray(src.sensors) && src.sensors.length === 4) {
+                meja.sensors = src.sensors.map((s, i) => ({
+                    id: s.id || ((idx - 1) * 4 + i + 1),
+                    nama: s.nama || `SOIL ${(idx - 1) * 4 + i + 1}`,
+                    moisture: parseNullableNumber(s.moisture),
+                    suhu: parseNullableNumber(s.suhu),
+                    ph: parseNullableNumber(s.ph),
+                    timestamp: Number(s.timestamp || 0),
+                    online: Boolean(s.online)
+                }));
+            }
+            const stats = calcAverage(meja.sensors);
+            const histVal = meja.mainMoisture !== null ? meja.mainMoisture : stats.moisture;
+            if (histVal !== null && histVal > 0) {
+                meja.history.push(histVal);
+                if (meja.history.length > 60) meja.history.shift();
+            }
         }
         renderCard(meja);
         if (soilState.activeModalMejaId === meja.id) renderModal(meja);

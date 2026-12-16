@@ -91,8 +91,9 @@ async def set_log_interval(req: LogIntervalRequest):
 @app.post("/test-telegram")
 async def test_telegram_endpoint():
     try:
-        tds = latest_telemetry.get("tds", 0)
-        send_telegram_alert(f"🧪 [TEST KONEKSI]\nNotifikasi Telegram OrchidCare berfungsi dengan baik!\nNilai TDS saat ini: {tds} ppm.")
+        tds = _build_telemetry_payload().get("tds")
+        tds_str = f"{tds} ppm" if tds is not None else "-- (PLC Offline)"
+        send_telegram_alert(f"[TEST KONEKSI]\nNotifikasi Telegram OrchidCare berfungsi dengan baik!\nNilai TDS saat ini: {tds_str}.")
         return {"status": "success", "message": "Pesan test terkirim"}
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -145,15 +146,15 @@ import threading
 # Global state for latest telemetry from ESP32 & PLC
 latest_telemetry = {
     "last_update": 0,
-    "air_temperature": 25.0,
-    "air_humidity": 74.0,
-    "lux": 4500,
-    "tds": 210,
-    "solar": 150,
-    "rssi": 0,
-    "meja1": {"suhu": 23.5, "kelembapan": 71, "ph": 6.5, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(1, 5)]},
-    "meja2": {"suhu": 23.8, "kelembapan": 68, "ph": 6.2, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(5, 9)]},
-    "meja3": {"suhu": 24.1, "kelembapan": 75, "ph": 6.7, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(9, 13)]},
+    "air_temperature": None,
+    "air_humidity": None,
+    "lux": None,
+    "tds": None,
+    "solar": None,
+    "rssi": None,
+    "meja1": {"suhu": None, "kelembapan": None, "ph": None, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(1, 5)]},
+    "meja2": {"suhu": None, "kelembapan": None, "ph": None, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(5, 9)]},
+    "meja3": {"suhu": None, "kelembapan": None, "ph": None, "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(9, 13)]},
 }
 
 # Konfigurasi Validasi, TTL (5 menit), dan Alert Telegram Sensor Soil 1-12
@@ -1059,57 +1060,8 @@ class ChatRequest(BaseModel):
     image: Optional[str] = None
     history: list[ChatMessage] = []
 
-# Penyimpanan Data Logger di memori
-sensor_logs = [
-    {
-        "timestamp": (datetime.datetime.now() - datetime.timedelta(hours=4)).strftime("%d-%m-%Y %H:%M:%S"),
-        "air_temperature": 24.5,
-        "air_humidity": 75.0,
-        "lux": 1800.0,
-        "tds": 220.0,
-        "meja1": {"suhu": 23.2, "kelembapan": 68.0, "ph": 6.5},
-        "meja2": {"suhu": 23.5, "kelembapan": 69.0, "ph": 6.2},
-        "meja3": {"suhu": 23.1, "kelembapan": 67.0, "ph": 6.7},
-        "actions": {"exhaust_fan": 0, "penyiraman_air": 0, "penyiraman_pupuk": 0, "mist_ruangan": 0},
-        "rekomendasi": "Kondisi greenhouse sangat optimal untuk pertumbuhan anggrek. Suhu udara sejuk dan kelembapan udara terjaga dengan baik."
-    },
-    {
-        "timestamp": (datetime.datetime.now() - datetime.timedelta(hours=3)).strftime("%d-%m-%Y %H:%M:%S"),
-        "air_temperature": 28.5,
-        "air_humidity": 68.0,
-        "lux": 3600.0,
-        "tds": 220.0,
-        "meja1": {"suhu": 24.8, "kelembapan": 65.0, "ph": 6.5},
-        "meja2": {"suhu": 25.1, "kelembapan": 64.0, "ph": 6.2},
-        "meja3": {"suhu": 24.5, "kelembapan": 66.0, "ph": 6.7},
-        "actions": {"exhaust_fan": 1, "penyiraman_air": 0, "penyiraman_pupuk": 0, "mist_ruangan": 1},
-        "rekomendasi": "Suhu udara melampaui batas optimal (28.5°C) dan intensitas cahaya matahari tinggi (3600 Lux). Kipas exhaust diaktifkan untuk sirkulasi udara."
-    },
-    {
-        "timestamp": (datetime.datetime.now() - datetime.timedelta(hours=2)).strftime("%d-%m-%Y %H:%M:%S"),
-        "air_temperature": 25.8,
-        "air_humidity": 72.0,
-        "lux": 2500.0,
-        "tds": 210.0,
-        "meja1": {"suhu": 24.0, "kelembapan": 55.0, "ph": 6.5},
-        "meja2": {"suhu": 24.2, "kelembapan": 53.0, "ph": 6.2},
-        "meja3": {"suhu": 23.8, "kelembapan": 56.0, "ph": 6.7},
-        "actions": {"exhaust_fan": 0, "penyiraman_air": 1, "penyiraman_pupuk": 0, "mist_ruangan": 0},
-        "rekomendasi": "Kelembapan tanah rata-rata berada di bawah batas optimal. Pompa siram meja diaktifkan untuk menyiram media tanam anggrek agar kelembapan kembali ke rentang optimal 60-80%."
-    },
-    {
-        "timestamp": (datetime.datetime.now() - datetime.timedelta(hours=1)).strftime("%d-%m-%Y %H:%M:%S"),
-        "air_temperature": 25.0,
-        "air_humidity": 74.0,
-        "lux": 4500.0,
-        "tds": 210.0,
-        "meja1": {"suhu": 23.5, "kelembapan": 71.0, "ph": 6.5},
-        "meja2": {"suhu": 23.8, "kelembapan": 68.0, "ph": 6.2},
-        "meja3": {"suhu": 24.1, "kelembapan": 75.0, "ph": 6.7},
-        "actions": {"exhaust_fan": 0, "penyiraman_air": 0, "penyiraman_pupuk": 0, "mist_ruangan": 0},
-        "rekomendasi": "Seluruh parameter klimatologi, tanah, dan air saat ini berada dalam kondisi ideal."
-    }
-]
+# Penyimpanan Data Logger di memori (kosong secara default, tanpa data fiktif)
+sensor_logs = []
 
 # Endpoint untuk menganalisis data sensor klimatologi lengkap greenhouse
 @app.post("/analyze-metrics")
@@ -1373,7 +1325,7 @@ async def get_logs(period: str = "1h"):
             except Exception as e:
                 print(f"Error fetching logs from Supabase: {e}")
 
-    return {"status": "success", "logs": sensor_logs, "table_logs": sensor_logs}
+    return {"status": "success", "logs": sensor_logs, "table_logs": sensor_logs, "actuator_logs": []}
 
 # Endpoint untuk obrolan interaktif konsultasi anggrek (chatbot terbatas konteks anggrek)
 
@@ -1630,7 +1582,7 @@ async def chat_orchid(request: ChatRequest):
     try:
         # Gunakan system_instruction untuk membatasi ke topik anggrek saja
         # Injeksi kondisi live
-        live_telemetry_str = json.dumps(latest_telemetry)
+        live_telemetry_str = json.dumps(_build_telemetry_payload())
         live_actuator_str = json.dumps(latest_actuators)
         
         now_utc = datetime.datetime.now(datetime.timezone.utc)
@@ -1933,6 +1885,33 @@ async def control_actuator(req: ControlRequest, background_tasks: BackgroundTask
 # Endpoint untuk mengambil data sensor terbaru dari MQTT
 def _build_telemetry_payload() -> dict:
     now = time.time()
+    last_upd = latest_telemetry.get("last_update", 0)
+    plc_online = (last_upd > 0) and ((now - last_upd) < SENSOR_TTL_SECONDS)
+    if not plc_online:
+        return {
+            "last_update": last_upd,
+            "plc_online": False,
+            "air_temperature": None,
+            "air_humidity": None,
+            "lux": None,
+            "tds": None,
+            "solar": None,
+            "rssi": None,
+            "meja1": {
+                "suhu": None, "kelembapan": None, "ph": None,
+                "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(1, 5)],
+            },
+            "meja2": {
+                "suhu": None, "kelembapan": None, "ph": None,
+                "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(5, 9)],
+            },
+            "meja3": {
+                "suhu": None, "kelembapan": None, "ph": None,
+                "sensors": [{"id": i, "nama": f"SOIL {i}", "suhu": None, "moisture": None, "ph": None, "timestamp": 0, "online": False} for i in range(9, 13)],
+            },
+            "actuators": latest_actuators,
+        }
+
     response = latest_telemetry.copy()
     for m_idx, m_key in enumerate(("meja1", "meja2", "meja3")):
         start_s = m_idx * 4 + 1
@@ -1940,8 +1919,7 @@ def _build_telemetry_payload() -> dict:
         meja_copy["sensors"] = [build_sensor_snapshot_with_ttl(start_s + i, now) for i in range(4)]
         response[m_key] = meja_copy
     response["actuators"] = latest_actuators
-    last_upd = latest_telemetry.get("last_update", 0)
-    response["plc_online"] = (last_upd > 0) and ((now - last_upd) < SENSOR_TTL_SECONDS)
+    response["plc_online"] = True
     return response
 
 @app.get("/latest-telemetry")
